@@ -1,0 +1,8 @@
+# never commit student data or backups
+*.xlsx
+*.xls
+*.enc.json
+control-backup-*
+students-*
+results-*
+*.csv

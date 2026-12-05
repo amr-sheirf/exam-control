@@ -134,11 +134,12 @@ var App = window.App = {};
     else db.students.forEach(function (s) { if (!App.grade(s.gradeId)) s.gradeId = db.grades[0].id; });
     db.ui.grade = db.grades[0].id;
   };
+  App.minSet = function (s) { return s.min != null && s.min !== "" && !isNaN(s.min); };
   App.minOf = function (s) { return (s.min != null && !isNaN(s.min)) ? +s.min : Math.ceil((s.a + s.w) * (App.db.settings.passPct || 50) / 100); };
   App.addDefaultSubjects = function (gid, stage) {
     var st = App.STAGES[stage || App.db.settings.stage]; if (!st) return;
     st.subs.forEach(function (x) {
-      App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], min: Math.ceil((x[1] + x[2]) * (App.db.settings.passPct || 50) / 100), inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
+      App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
     });
   };
 
@@ -297,6 +298,7 @@ var App = window.App = {};
     });
     db.grades.forEach(function (g) {
       var subs = App.subjectsOf(g.id);
+      subs.forEach(function (s) { if (!App.minSet(s)) out.push({ cat: "ناقص", id: "", name: g.name + " - " + s.name, msg: "النهاية الصغرى للمادة غير مضبوطة (يُحسب النجاح مؤقتًا بنسبة " + (App.db.settings.passPct || 50) + "% افتراضيًا وليس قاعدة رسمية)" }); });
       if (!subs.length) out.push({ cat: "خطأ", id: "", name: g.name, msg: "لا توجد مواد دراسية لهذا الصف" });
       App.studentsOf(g.id).forEach(function (s) {
         ["t1", "t2"].forEach(function (tm) {

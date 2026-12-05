@@ -3,7 +3,7 @@
   var A = App, $ = A.$, esc = A.esc;
   var db = A.db;
   var ROUTES = [
-    ["home", "الرئيسية", "◧"], ["school", "بيانات المدرسة", "▣"], ["subjects", "الصفوف والمواد", "☰"],
+    ["menu", "القائمة الرئيسية", "▤"], ["home", "الرئيسية", "◧"], ["school", "بيانات المدرسة", "▣"], ["subjects", "الصفوف والمواد", "☰"],
     ["students", "بيانات الطلاب", "☺"], ["seats", "الجلوس واللجان", "▦"], ["marks", "رصد الدرجات", "✎"],
     ["results", "النتيجة والإحصاء", "∑"], ["print", "المطبوعات والتقارير", "⎙"], ["checks", "فحص الأخطاء", "✓"],
     ["backup", "النسخ الاحتياطي", "⇩"], ["settings", "الإعدادات", "⚙"], ["help", "التعليمات", "?"]
@@ -18,7 +18,7 @@
     }).join("");
   }
   A.opt = opt;
-  function curRoute() { return (location.hash || "#home").slice(1) || "home"; }
+  function curRoute() { return (location.hash || "#menu").slice(1) || "menu"; }
   function needGrade(msg) {
     return '<div class="card warn"><p>' + msg + '</p><a class="btn primary" href="#school">إعداد بيانات المدرسة</a></div>';
   }
@@ -27,6 +27,40 @@
     return Object.keys(set).sort();
   }
   A.classesOf = classesOf;
+
+
+  // ---------- launcher (opening menu). Colors come from theme.css (--c1 .. --c9)
+  var ICONS = {
+    home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+    school: '<path d="M3 9l9-5 9 5-9 5-9-5z"/><path d="M7 11.5V16c0 1.5 2.3 3 5 3s5-1.5 5-3v-4.5"/><path d="M21 9v6"/>',
+    subjects: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z"/><path d="M5 17a3 3 0 013-3h11"/><path d="M9 8h6"/>',
+    students: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.4"/><path d="M16 14.2c3 .1 5 2.2 5 5.3"/>',
+    seats: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    marks: '<path d="M4 20l1-4L17 4l3 3L8 19l-4 1z"/><path d="M14 7l3 3"/>',
+    results: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-8"/><path d="M22 20H2"/>',
+    print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+    checks: '<path d="M12 3l8 3v6c0 4.5-3.3 8-8 9-4.7-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5L16 9.5"/>',
+    backup: '<path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .8-1.5 1.2-1.5 2.5"/><path d="M12 17.5h.01"/>',
+    logout: '<path d="M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4"/><path d="M16 8l4 4-4 4"/><path d="M20 12H9"/>'
+  };
+  var TILE_HINT = {
+    home: "ملخص الحالة وخطوات العمل", school: "الإدارة والمدرسة والمرحلة", subjects: "المواد والنهايات الصغرى", students: "قائمة الطلاب والاستيراد",
+    seats: "الجلوس والأرقام السرية واللجان", marks: "تقييمات وتحريري", results: "النتيجة والترتيب والإحصاء", print: "الشيتات والشهادات والكشوف",
+    checks: "مراجعة النواقص والتكرار", backup: "حفظ واسترجاع ملف JSON", settings: "القواعد والتقديرات والحماية", help: "خطوات استخدام النظام"
+  };
+  V.menu = function () {
+    var s = db.settings, i = 0;
+    var h = '<div class="launcher"><div class="lhead"><span class="logo">ك</span><div><h1>' + esc(s.school || "كنترول المدرسة") + '</h1><p>' + esc([s.admin, s.year].filter(Boolean).join(" - ") || "إدارة أعمال الامتحانات") + '</p></div></div><div class="lgrid">';
+    ROUTES.forEach(function (x) {
+      if (x[0] === "menu") return;
+      h += '<a class="tile" href="#' + x[0] + '" data-r="' + x[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[x[0]] || "") + '</svg><b>' + esc(x[1]) + '</b><small>' + esc(TILE_HINT[x[0]] || "") + "</small></a>";
+      i++;
+    });
+    if (document.body.classList.contains("prot")) h += '<button class="tile" data-act="logout" data-r="logout"><svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.logout + '</svg><b>تسجيل الخروج</b><small>قفل النظام الآن</small></button>';
+    return h + "</div></div>";
+  };
 
   // ---------- shell
   function renderShell() {
@@ -41,13 +75,16 @@
     $("#ctxTerm").innerHTML = opt(Object.keys(A.TERMS).map(function (k) { return { v: k, l: A.TERMS[k] }; }), db.ui.term);
     $("#ctxGrade").disabled = !db.grades.length;
     $("#ctxSchool").textContent = db.settings.school || "كنترول المدرسة";
+    var nm = db.subjects.filter(function (s) { return !A.minSet(s); }).length, mb = $("#minBanner");
+    if (mb) { mb.hidden = !(nm && r !== "menu"); mb.innerHTML = nm ? '<b>تنبيه:</b> ' + nm + ' مادة بدون نهاية صغرى. يُستخدم مؤقتًا حد نجاح افتراضي ' + (db.settings.passPct || 50) + '% وهو ليس قاعدة رسمية، فالنتائج غير معتمدة حتى تضبط النهاية الصغرى لكل مادة. <a href="#settings" class="mini">ضبطها من الإعدادات</a>' : ""; }
     var dirty = db.ui.dirty > 0 && (Date.now() - db.ui.lastBackup > 36e5 * 12 || !db.ui.lastBackup);
     $("#bkBanner").hidden = !(dirty && db.students.length);
     document.body.classList.toggle("nav-open", false);
   }
   function render() {
-    A.migratedFix(); db.subjects.forEach(function (s) { if (s.min == null) s.min = A.minOf(s); });
-    var r = curRoute(); if (!V[r]) r = "home";
+    A.migratedFix();
+    var r = curRoute(); if (!V[r]) r = "menu";
+    document.body.classList.toggle("on-menu", r === "menu");
     renderShell();
     var box = $("#content");
     var keep = box.scrollTop;
@@ -158,7 +195,7 @@
     h += '<div class="wrap"><table><thead><tr><th>م</th><th>المادة</th><th>درجة التقييمات</th><th>درجة التحريري</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>تدخل في المجموع</th><th>شرط للنجاح</th><th>إجراءات</th></tr></thead><tbody>';
     subs.forEach(function (s, i) {
       if (s.inTotal) { tA += s.a; tW += s.w; }
-      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "</td><td>" + s.a + "</td><td>" + s.w + "</td><td>" + (s.a + s.w) + "</td><td>" + A.minOf(s) + "</td><td>" + (s.inTotal ? "نعم" : "لا") + "</td><td>" + (s.mustPass ? "نعم" : "لا") +
+      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "</td><td>" + s.a + "</td><td>" + s.w + "</td><td>" + (s.a + s.w) + "</td><td>" + (A.minSet(s) ? s.min : '<span class="bad">غير مضبوطة</span>') + "</td><td>" + (s.inTotal ? "نعم" : "لا") + "</td><td>" + (s.mustPass ? "نعم" : "لا") +
         '</td><td><button class="mini" data-act="editSub" data-id="' + s.id + '">تعديل</button><button class="mini" data-act="upSub" data-id="' + s.id + '">▲</button><button class="mini" data-act="dnSub" data-id="' + s.id + '">▼</button><button class="mini del" data-act="delSub" data-id="' + s.id + '">حذف</button></td></tr>';
     });
     h += '</tbody><tfoot><tr><td colspan="2">المجموع الكلي (المواد التي تدخل في المجموع)</td><td>' + tA + "</td><td>" + tW + "</td><td>" + (tA + tW) + '</td><td colspan="4"></td></tr></tfoot></table></div>';
@@ -167,7 +204,7 @@
     return h;
   };
   function subFields() {
-    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات", type: "number", ph: "0" }, { k: "w", label: "درجة التحريري", type: "number", ph: "0" }, { k: "min", label: "النهاية الصغرى (حد النجاح في المادة)", type: "number", ph: "0" },
+    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات", type: "number", ph: "0" }, { k: "w", label: "درجة التحريري", type: "number", ph: "0" }, { k: "min", label: "النهاية الصغرى (حد النجاح في المادة) - اتركها فارغة إن لم تُحدد بعد", type: "number", ph: "غير مضبوطة" },
       { k: "inTotal", label: "تدخل في المجموع", type: "check" }, { k: "mustPass", label: "شرط للنجاح (الرسوب فيها يرسّب الطالب)", type: "check" }];
   }
   function subValidate(o) {
@@ -175,20 +212,20 @@
     var a = A.num(o.a || "0"), w = A.num(o.w || "0");
     if (typeof a !== "number" || typeof w !== "number") return "الدرجات لازم تكون أرقام";
     if (a + w <= 0) return "النهاية العظمى لازم تكون أكبر من صفر";
-    var mn = A.num(o.min || "0"); if (typeof mn !== "number" || mn < 0 || mn > a + w) return "النهاية الصغرى رقم من صفر إلى النهاية العظمى (" + (a + w) + ")";
+    var mn = o.min === "" ? 0 : A.num(o.min); if (typeof mn !== "number" || mn < 0 || mn > a + w) return "النهاية الصغرى رقم من صفر إلى النهاية العظمى (" + (a + w) + ")";
     return "";
   }
   H.addSub = function () {
     var g = A.curGrade();
-    A.openForm("إضافة مادة", subFields(), { a: 40, w: 60, min: 50, inTotal: true, mustPass: true }, function (o) {
-      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), min: A.num(o.min || "0"), inTotal: o.inTotal, mustPass: o.mustPass });
+    A.openForm("إضافة مادة", subFields(), { a: 40, w: 60, min: "", inTotal: true, mustPass: true }, function (o) {
+      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), min: o.min === "" ? null : A.num(o.min), inTotal: o.inTotal, mustPass: o.mustPass });
       A.save(); render();
     }, subValidate);
   };
   H.editSub = function (el) {
     var s = db.subjects.filter(function (x) { return x.id === el.dataset.id; })[0];
-    A.openForm("تعديل مادة", subFields(), Object.assign({}, s, { min: A.minOf(s) }), function (o) {
-      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.min = A.num(o.min || "0"); s.inTotal = o.inTotal; s.mustPass = o.mustPass; A.save(); render();
+    A.openForm("تعديل مادة", subFields(), Object.assign({}, s, { min: A.minSet(s) ? s.min : "" }), function (o) {
+      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.min = o.min === "" ? null : A.num(o.min); s.inTotal = o.inTotal; s.mustPass = o.mustPass; A.save(); render();
     }, subValidate);
   };
   H.delSub = function (el) {
@@ -221,7 +258,7 @@
       if (o.id === g.id) return;
       A.subjectsOf(o.id).forEach(function (s) { ["t1", "t2", "r2"].forEach(function (t) { Object.keys(db.marks[t]).forEach(function (k) { delete db.marks[t][k][s.id]; }); }); });
       db.subjects = db.subjects.filter(function (s) { return s.gradeId !== o.id; });
-      src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: o.id, name: s.name, a: s.a, w: s.w, min: A.minOf(s), inTotal: s.inTotal, mustPass: s.mustPass }); });
+      src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: o.id, name: s.name, a: s.a, w: s.w, min: A.minSet(s) ? s.min : null, inTotal: s.inTotal, mustPass: s.mustPass }); });
     });
     A.save(); A.toast("تم النسخ"); render();
   };
@@ -637,12 +674,12 @@
 
   // ---------- settings
   function minCard() {
-    var h = '<div class="card"><h3>النهاية الصغرى (حد النجاح) لكل مادة</h3><p class="muted">الطالب ينجح في المادة إذا حصل على هذه الدرجة أو أكثر. في المجموع السنوي تُضاعف لفصلين.</p>';
+    var h = '<div class="card"><h3>النهاية الصغرى (حد النجاح) لكل مادة</h3><p class="muted">النظام لا يفترض قاعدة رسمية: اكتب النهاية الصغرى لكل مادة حسب قرارات الوزارة. المادة غير المضبوطة تُحسب مؤقتًا بنسبة ' + (db.settings.passPct || 50) + '% افتراضيًا وتظهر تنبيهًا. الطالب ينجح في المادة إذا حصل على هذه الدرجة أو أكثر. في المجموع السنوي تُضاعف لفصلين.</p>';
     if (!db.grades.length) return h + '<p class="empty">اختر المرحلة من «بيانات المدرسة» أولًا.</p></div>';
     h += '<div class="wrap"><table><thead><tr><th>الصف</th><th>المادة</th><th>النهاية العظمى</th><th>النهاية الصغرى</th></tr></thead><tbody>';
     db.grades.forEach(function (g) {
       A.subjectsOf(g.id).forEach(function (s, i) {
-        h += "<tr><td>" + (i ? "" : esc(g.name)) + "</td><td>" + esc(s.name) + "</td><td>" + (s.a + s.w) + '</td><td><input class="minin" data-min="' + s.id + '" inputmode="decimal" value="' + A.minOf(s) + '" style="width:80px"></td></tr>';
+        h += '<tr' + (A.minSet(s) ? "" : ' class="nomin"') + "><td>" + (i ? "" : esc(g.name)) + "</td><td>" + esc(s.name) + "</td><td>" + (s.a + s.w) + '</td><td><input class="minin" data-min="' + s.id + '" inputmode="decimal" value="' + (A.minSet(s) ? s.min : "") + '" placeholder="غير مضبوطة" style="width:110px"></td></tr>';
       });
     });
     return h + "</tbody></table></div></div>";
@@ -693,9 +730,10 @@
     else if (t.id === "ctxTerm") { db.ui.term = t.value; A.save(true); render(); }
     else if (t.hasAttribute("data-abs")) { var s = A.student(t.dataset.abs); s.absent = t.checked; A.save(); render(); }
     else if (t.hasAttribute("data-min")) {
-      var sb = db.subjects.filter(function (x) { return x.id === t.dataset.min; })[0], mv = A.num(t.value);
-      if (!sb || typeof mv !== "number" || mv < 0 || mv > sb.a + sb.w) { A.toast("النهاية الصغرى من صفر إلى " + (sb ? sb.a + sb.w : "")); t.value = sb ? A.minOf(sb) : ""; return; }
-      sb.min = mv; A.save(); A.toast("تم حفظ النهاية الصغرى");
+      var sb = db.subjects.filter(function (x) { return x.id === t.dataset.min; })[0], mv = t.value.trim() === "" ? null : A.num(t.value);
+      if (sb && mv === null) { sb.min = null; A.save(); renderShell(); A.toast("أُزيلت النهاية الصغرى"); return; }
+      if (!sb || typeof mv !== "number" || mv < 0 || mv > sb.a + sb.w) { A.toast("النهاية الصغرى من صفر إلى " + (sb ? sb.a + sb.w : "")); t.value = sb ? (A.minSet(sb) ? sb.min : "") : ""; return; }
+      sb.min = mv; A.save(); renderShell(); A.toast("تم حفظ النهاية الصغرى");
     }
     else if (t.hasAttribute("data-set")) {
 

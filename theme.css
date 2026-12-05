@@ -1,0 +1,24 @@
+/* ===== THEME: every color of the app lives in this file. Change these values to re-skin the whole site. =====
+   60% vanilla (surfaces), 30% navy (text, sidebar, headers, launcher tiles), 10% bright red (accent only). */
+:root{
+  --vanilla:#F6E7DA;   /* 60%  page background */
+  --vanilla-card:#FBF3EA; /* cards, tables, inputs (lighter vanilla) */
+  --vanilla-deep:#EDD9C7; /* table headers, hover, previews */
+  --navy:#2B2B40;      /* 30%  text, sidebar, launcher tiles */
+  --navy-soft:#3C3C58; /* navy hover */
+  --red:#FF3B3B;       /* 10%  accent: primary buttons, active state, key numbers */
+  --red-dark:#D92626;  /* red hover */
+  --on-red:#16162A;    /* text on red (keeps contrast) */
+  --alert:#C21F1F;     /* red used as text on vanilla */
+  --good:#1F7A4D;
+  --muted:#5F5A6B;
+  --line:#DCC7B4;
+
+  /* names the stylesheet uses */
+  --p:var(--red); --pd:var(--red-dark); --on-p:var(--on-red);
+  --bg:var(--vanilla); --card:var(--vanilla-card); --th:var(--vanilla-deep);
+  --tx:var(--navy); --bad:var(--alert); --ok:var(--good);
+  --side:var(--navy); --side-tx:var(--vanilla); --side-mut:#C9BBB0;
+  --menu-bg:var(--vanilla); --menu-tx:var(--navy);
+  --tile-bg:var(--navy); --tile-hover:var(--navy-soft); --tile-tx:var(--vanilla); --tile-chip:var(--red); --tile-chip-ic:var(--on-red);
+}
