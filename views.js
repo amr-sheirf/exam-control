@@ -333,7 +333,7 @@
       if (q && (x.name + " " + (x.code || "") + " " + x.nid + " " + x.seat + " " + x.secret + " " + x.committee).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    var h = '<h2 class="ptitle">بيانات الطلاب - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addStu">+ إضافة طالب</button><button data-act="impStu">استيراد من ملف Excel (xlsx)</button><button data-act="expStu">تصدير Excel</button><button data-act="tplStu">تحميل نموذج الاستيراد (xlsx)</button></div>';
+    var h = '<h2 class="ptitle">بيانات الطلاب - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addStu">+ إضافة طالب</button><button data-act="impStu">استيراد من ملف Excel (xlsx)</button><button data-act="expStu">تصدير Excel</button><button data-act="pdfStu">تصدير PDF</button><button data-act="tplStu">تحميل نموذج الاستيراد (xlsx)</button></div>';
     h += '<div class="bar"><input id="sq" type="search" placeholder="بحث بالاسم أو الكود أو الرقم القومي أو رقم الجلوس..." value="' + esc(state.sq) + '"><select id="sc">' + opt(classesOf(g.id), state.sc, "كل الفصول") + '</select><select id="sa">' + opt([{ v: "low", l: "أقل من الحد الأدنى للحضور" }, { v: "ok", l: "مستوفٍ للحضور" }, { v: "none", l: "غياب غير مسجل" }], state.sa, "كل الطلاب (الحضور)") + '</select><span class="count">عدد الطلاب: ' + list.length + " من " + all.length + "</span></div>";
     h += '<div class="wrap"><table class="wide"><thead><tr><th>م</th><th>كود الطالب</th><th>الاسم</th><th>الرقم القومي</th><th>النوع</th><th>حالة القيد</th><th>الفصل</th><th>رقم الجلوس</th><th>الرقم السري</th><th>اللجنة</th><th>غياب ف1</th><th>غياب ف2</th><th>الحضور</th><th>إجراءات</th></tr></thead><tbody>';
     list.forEach(function (x, i) {
@@ -364,6 +364,48 @@
   function csvCell(v) { v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\t]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   A.csvCell = csvCell;
   function stuTitle(g) { return "بيانات الطلاب - " + g.name + " - العام " + (db.settings.year || ""); }
+  // ---- PDF export: prints exactly what is on screen, saved through the browser's "Save as PDF"
+  A.exportPdf = function (title, sub, html, landscape) {
+    var pa = document.getElementById("printArea"), st = document.getElementById("pdfPage");
+    if (!st) { st = document.createElement("style"); st.id = "pdfPage"; document.head.appendChild(st); }
+    st.textContent = "@page{size:A4 " + (landscape ? "landscape" : "portrait") + ";margin:9mm}";
+    pa.innerHTML = '<section class="pg pdfpage"><div class="pdfhead"><h2>' + esc(title) + '</h2><div class="pdfsub">' + esc(sub) + "</div></div>" + html + "</section>";
+    document.body.classList.add("pdfmode");
+    var done = function () { document.body.classList.remove("pdfmode"); pa.innerHTML = ""; window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    setTimeout(function () { window.print(); }, 90);
+  };
+  function cleanTable(sel) {
+    var t = document.querySelector(sel);
+    if (!t) return "";
+    var c = t.cloneNode(true);
+    Array.prototype.forEach.call(c.querySelectorAll("input"), function (i) {
+      var td = i.closest("td"); if (td) td.textContent = i.value === "" ? "—" : i.value;
+    });
+    Array.prototype.forEach.call(c.querySelectorAll("button"), function (b) { b.remove(); });
+    Array.prototype.forEach.call(c.querySelectorAll("th"), function (th) {
+      if (th.textContent.trim() !== "إجراءات") return;
+      var idx = Array.prototype.indexOf.call(th.parentNode.children, th);
+      Array.prototype.forEach.call(c.querySelectorAll("tr"), function (tr) { if (tr.children[idx]) tr.removeChild(tr.children[idx]); });
+    });
+    return c.outerHTML;
+  }
+  A.cleanTable = cleanTable;
+  H.pdfStu = function () {
+    var g = A.curGrade();
+    A.exportPdf("بيانات الطلاب - " + g.name, "العام الدراسي " + (db.settings.year || "") + " - " + db.settings.school, cleanTable(".wrap table"), true);
+  };
+  H.pdfMarks = function () {
+    var g = A.curGrade();
+    A.exportPdf("رصد الدرجات - " + g.name, A.TERMS[db.ui.term] + " - " + db.settings.school, cleanTable("#mtbl"), true);
+  };
+  H.pdfRes = function () {
+    var g = A.curGrade(), h = "";
+    var st = document.querySelector(".stab"); if (st) h += st.outerHTML;
+    var tabs = document.querySelectorAll(".wrap table.wide");
+    if (tabs.length) h += tabs[tabs.length - 1].outerHTML;
+    A.exportPdf("النتيجة والإحصاء - " + g.name, A.TERMS[db.ui.term] + " - العام الدراسي " + (db.settings.year || ""), h, true);
+  };
   H.expStu = function () {
     var g = A.curGrade(), list = A.studentsOf(g.id);
     A.xlsxDownload("students-" + g.name + ".xlsx", { sheets: [A.stuSheet(list, stuTitle(g))] });
@@ -534,7 +576,7 @@
       return !q || (s.name + " " + s.nid + " " + s.seat).toLowerCase().indexOf(q) >= 0;
     });
     var h = '<h2 class="ptitle">رصد الدرجات - ' + esc(g.name) + " - " + A.TERMS[term] + "</h2>";
-    h += '<div class="toolbar"><div class="seg"><button data-act="mode" data-m="a" class="' + (mode === "a" ? "on" : "") + '">التقييمات</button><button data-act="mode" data-m="w" class="' + (mode === "w" ? "on" : "") + '">الامتحانات التحريرية</button></div><button data-act="mundo"' + (A.canUndo() ? "" : " disabled") + '>↶ تراجع</button><button data-act="mredo"' + (A.canRedo() ? "" : " disabled") + '>↷ إعادة</button><button data-act="clrMarks">مسح درجات هذا الوضع</button><button data-act="printMarks">طباعة كشف الرصد</button></div>';
+    h += '<div class="toolbar"><div class="seg"><button data-act="mode" data-m="a" class="' + (mode === "a" ? "on" : "") + '">التقييمات</button><button data-act="mode" data-m="w" class="' + (mode === "w" ? "on" : "") + '">الامتحانات التحريرية</button></div><button data-act="mundo"' + (A.canUndo() ? "" : " disabled") + '>↶ تراجع</button><button data-act="mredo"' + (A.canRedo() ? "" : " disabled") + '>↷ إعادة</button><button data-act="clrMarks">مسح درجات هذا الوضع</button><button data-act="pdfMarks">تصدير PDF</button><button data-act="printMarks">طباعة كشف الرصد</button></div>';
     h += '<div class="bar"><input id="mq" type="search" placeholder="بحث بالاسم أو رقم الجلوس..." value="' + esc(state.mq) + '"><select id="mc">' + opt(classesOf(g.id), state.mc, "كل الفصول") + '</select><span class="count">' + list.length + ' طالب. اكتب "غ" للغائب في المادة. الفاصلة العشرية مقبولة.</span></div>';
     if (isR2) h += '<p class="note">الدور الثاني: يظهر فقط طلاب الدور الثاني، وتُرصد درجتهم في المواد التي رسبوا فيها فقط (الدرجة الكلية للمادة).</p>';
     h += '<div class="wrap tall"><table class="marks" id="mtbl" data-term="' + term + '" data-mode="' + mode + '"><thead><tr><th rowspan="2">م</th><th rowspan="2">الاسم</th><th rowspan="2">الجلوس</th><th rowspan="2">الفصل</th><th rowspan="2">غياب ف1</th><th rowspan="2">غياب ف2</th><th rowspan="2">الحضور</th>';
@@ -634,7 +676,7 @@
     var tots = done.map(function (x) { return x.c.pct; });
     var avg = tots.length ? A.r1(tots.reduce(function (a, b) { return a + b; }, 0) / tots.length) : 0;
     var h = '<h2 class="ptitle">النتيجة والإحصاء - ' + esc(g.name) + " - " + A.TERMS[term] + "</h2>";
-    h += '<div class="toolbar"><button data-act="expRes">تصدير النتيجة Excel</button><a class="btn" href="#print">المطبوعات</a></div>';
+    h += '<div class="toolbar"><button data-act="expRes">تصدير النتيجة Excel</button><button data-act="pdfRes">تصدير PDF</button><a class="btn" href="#print">المطبوعات</a></div>';
     var scls = state.rs || "";
     h += '<div class="card"><div class="toolbar"><h3 style="margin:0">إحصاء ' + (term === "t1" ? "الفصل الدراسي الأول" : A.TERMS[term]) + '</h3><label>الفصل <select id="rs">' + opt(classesOf(g.id), scls, "كل الفصول") + '</select></label><a class="btn" href="#print">طباعة الإحصاء</a></div>';
     h += '<div class="wrap">' + A.statHtml(g, term, scls) + '</div>';
