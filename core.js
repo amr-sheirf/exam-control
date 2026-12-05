@@ -339,10 +339,14 @@ var App = window.App = {};
     else if (term === "yr") res = fails.length ? "دور ثان" : "ناجح";
     else if (term === "t2") {
       // نهاية العام: القرار يعتمد على حالة المادة في الفصلين معًا (قرار 151/2026)
-      var yf = [];
-      subs.forEach(function (s) { if (s.mustPass && App.yearPass(st, s) === false) yf.push(s); });
-      var ff = yf.length ? yf : fails;
-      res = ff.length ? "دور ثان" : (pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح");
+      var yf = [], yfKnown = true;
+      subs.forEach(function (s) {
+        if (!s.mustPass) return;
+        var v = App.yearPass(st, s);
+        if (v === null) yfKnown = false; else if (!v) yf.push(s);
+      });
+      if (yfKnown) res = yf.length ? "دور ثان" : "ناجح";
+      else res = fails.length ? "دور ثان" : (pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح");
     } else res = pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح";
     var at = App.att(st);
     if (at.fail && (res === "ناجح" || res === "دور ثان")) res = "غير مستوفٍ للحضور";
