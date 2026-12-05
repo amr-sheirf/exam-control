@@ -80,7 +80,7 @@
       (term === "r2" ? '<div class="cx-sub">نتيجة امتحان الدور الثاني في المواد التي لم يجتزها الطالب</div>' : "") +
       '<table class="cx-info"><tr><th>اسم الطالب</th><td>' + esc(st.name) + '</td><th>رقم الجلوس</th><td>' + A.d(esc(st.seat)) + "</td></tr>" +
       "<tr><th>الفصل</th><td>" + A.d(esc(st.cls)) + "</td><th>الرقم السري</th><td>" + A.d(esc(st.secret)) + "</td></tr></table>" +
-      (function () { var at = c.att || A.att(st); return at.pct == null ? "" : '<div class="cx-att">نسبة الحضور: <b>' + A.d(at.pct) + "%</b> (غياب " + A.d(at.abs) + " يوم من " + A.d(at.days) + ")" + (at.fail ? ' - <b class="neg">أقل من الحد الأدنى ' + A.d(at.min) + "%</b>" : "") + "</div>"; })() +
+      (function () { var at = c.att || A.att(st); return !at.recorded ? '<div class="cx-att">نسبة الحضور: <b>—</b> (لم تُسجل أيام الغياب)</div>' : '<div class="cx-att">نسبة الحضور: <b>' + A.d(at.pct) + "%</b> (غياب " + A.d(at.abs) + " يوم من " + A.d(at.days) + ")" + (at.fail ? ' - <b class="neg">أقل من الحد الأدنى ' + A.d(at.min) + "%</b>" : "") + "</div>"; })() +
       '<table class="cx-tab"><thead><tr><th>المادة الدراسية</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>درجة الطالب</th><th>التقدير / الحالة</th></tr></thead><tbody>';
     var minSum = 0, minAll = true;
     c.rows.forEach(function (r) {

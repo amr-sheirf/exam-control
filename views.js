@@ -339,7 +339,7 @@
     list.forEach(function (x, i) {
       var at = A.att(x);
       h += "<tr><td>" + (i + 1) + "</td><td>" + esc(x.code) + "</td><td>" + esc(x.name) + "</td><td>" + esc(x.nid) + "</td><td>" + esc(x.gender) + "</td><td>" + esc(x.enrollType) + "</td><td>" + esc(x.cls) + "</td><td>" + esc(x.seat) + "</td><td>" + esc(x.secret) + "</td><td>" + esc(x.committee) +
-        '</td><td><input class="abi" data-sab="1" data-id="' + x.id + '" inputmode="numeric" value="' + (x.abs1 == null ? "" : esc(x.abs1)) + '"></td><td><input class="abi" data-sab="2" data-id="' + x.id + '" inputmode="numeric" value="' + (x.abs2 == null ? "" : esc(x.abs2)) + '"></td><td class="attc' + (at.fail ? " bad" : "") + '">' + (at.pct == null ? "-" : A.d(at.pct) + "%") + '</td><td><button class="mini" data-act="editStu" data-id="' + x.id + '">تعديل</button><button class="mini del" data-act="delStu" data-id="' + x.id + '">حذف</button></td></tr>';
+        '</td><td><input class="abi" data-sab="1" data-id="' + x.id + '" inputmode="numeric" value="' + (x.abs1 == null ? "" : esc(x.abs1)) + '"></td><td><input class="abi" data-sab="2" data-id="' + x.id + '" inputmode="numeric" value="' + (x.abs2 == null ? "" : esc(x.abs2)) + '"></td><td class="attc' + (at.fail ? " bad" : (at.recorded ? "" : " na")) + '">' + (!at.recorded ? "—" : A.d(at.pct) + "%") + '</td><td><button class="mini" data-act="editStu" data-id="' + x.id + '">تعديل</button><button class="mini del" data-act="delStu" data-id="' + x.id + '">حذف</button></td></tr>';
     });
     h += "</tbody></table></div>";
     if (!list.length) h += '<p class="empty">لا يوجد طلاب. أضف طالبًا أو استورد قائمة.</p>';
@@ -542,7 +542,7 @@
     var at = A.att(st);
     var h = '<tr data-sid="' + st.id + '"><td>' + (i + 1) + "</td><td>" + esc(st.name) + "</td><td>" + esc(st.seat) + "</td><td>" + esc(st.cls) + "</td>" +
       '<td class="ab"><input class="abi" data-ab="1" inputmode="numeric" value="' + (st.abs1 == null ? "" : esc(st.abs1)) + '"></td><td class="ab"><input class="abi" data-ab="2" inputmode="numeric" value="' + (st.abs2 == null ? "" : esc(st.abs2)) + '"></td>' +
-      '<td class="attc' + (at.fail ? " bad" : "") + '">' + (at.pct == null ? "-" : A.d(at.pct) + "%") + "</td>";
+      '<td class="attc' + (at.fail ? " bad" : (at.recorded ? "" : " na")) + '">' + (!at.recorded ? "—" : A.d(at.pct) + "%") + "</td>";
     var yr = isR2 ? A.calc(st, "yr") : null, yrFail = {};
     if (yr) yr.fails.forEach(function (s) { yrFail[s.id] = 1; });
     subs.forEach(function (s) {
@@ -569,7 +569,7 @@
         }
         st0[f0] = v0; A.save(true); db.ui.dirty++;
         var at0 = A.att(st0), c0 = A.calc(st0, tbl.dataset.term);
-        var ac0 = tr0.querySelector(".attc"); ac0.textContent = at0.pct == null ? "-" : A.d(at0.pct) + "%"; ac0.className = "attc" + (at0.fail ? " bad" : "");
+        var ac0 = tr0.querySelector(".attc"); ac0.textContent = at0.pct == null ? "-" : A.d(at0.pct) + "%"; ac0.className = "attc" + (at0.fail ? " bad" : (at0.recorded ? "" : " na"));
         var rc0 = tr0.querySelector(".res"); rc0.textContent = c0.result; rc0.className = "res " + resClass(c0.result);
         return;
       }
@@ -641,7 +641,7 @@
       var note = x.c.fails.length ? "رسوب في: " + x.c.fails.map(function (s) { return s.name; }).join("، ") : (x.c.missing ? "درجات ناقصة" : (x.c.result === "ناجح" && x.c.pct >= 95 ? "متفوق" : ""));
       var atx = x.c.att || A.att(x.s);
       if (atx.fail) note = (note ? note + " - " : "") + "غير مستوفٍ للحضور: " + A.d(atx.pct) + "% أقل من " + A.d(atx.min) + "%";
-      h += "<tr><td>" + A.d(ranks[x.s.id] || "-") + "</td><td>" + esc(x.s.name) + "</td><td>" + A.d(x.s.seat) + "</td>" + (term === "r2" ? "" : "<td>" + A.d(x.c.total) + " / " + A.d(x.c.max) + "</td><td>" + A.d(x.c.pct) + "%</td><td>" + esc(x.c.grade) + "</td>") + '<td class="attc' + (atx.fail ? " bad" : "") + '">' + (atx.pct == null ? "-" : A.d(atx.pct) + "%") + '</td><td class="' + resClass(x.c.result) + '">' + esc(x.c.result) + "</td><td>" + esc(note) + "</td></tr>";
+      h += "<tr><td>" + A.d(ranks[x.s.id] || "-") + "</td><td>" + esc(x.s.name) + "</td><td>" + A.d(x.s.seat) + "</td>" + (term === "r2" ? "" : "<td>" + A.d(x.c.total) + " / " + A.d(x.c.max) + "</td><td>" + A.d(x.c.pct) + "%</td><td>" + esc(x.c.grade) + "</td>") + '<td class="attc' + (atx.fail ? " bad" : (atx.recorded ? "" : " na")) + '">' + (!atx.recorded ? "—" : A.d(atx.pct) + "%") + '</td><td class="' + resClass(x.c.result) + '">' + esc(x.c.result) + "</td><td>" + esc(note) + "</td></tr>";
     });
     h += "</tbody></table></div>";
     if (!rows.length) h += '<p class="empty">لا توجد بيانات.</p>';
