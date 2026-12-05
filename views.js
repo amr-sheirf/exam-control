@@ -661,7 +661,8 @@
           Object.keys(bl.settings).forEach(function (k) { if (db.settings[k] == null) db.settings[k] = bl.settings[k]; });
           Object.keys(bl.ui).forEach(function (k) { if (db.ui[k] == null) db.ui[k] = bl.ui[k]; });
           ["t1", "t2", "r2"].forEach(function (t) { if (!db.marks[t]) db.marks[t] = {}; });
-          db.ui.dirty = 0; A.save(true); A.toast("تم استرجاع النسخة"); render();
+          var nn = A.normalizeMax(db);
+          db.ui.dirty = 0; A.save(true); A.toast(nn ? "تم استرجاع النسخة وضبط النهاية العظمى للمواد على 100" : "تم استرجاع النسخة"); render();
         } catch (err) { alert("الملف غير صالح"); }
         }
       };
