@@ -80,6 +80,7 @@
       (term === "r2" ? '<div class="cx-sub">نتيجة امتحان الدور الثاني في المواد التي لم يجتزها الطالب</div>' : "") +
       '<table class="cx-info"><tr><th>اسم الطالب</th><td>' + esc(st.name) + '</td><th>رقم الجلوس</th><td>' + A.d(esc(st.seat)) + "</td></tr>" +
       "<tr><th>الفصل</th><td>" + A.d(esc(st.cls)) + "</td><th>الرقم السري</th><td>" + A.d(esc(st.secret)) + "</td></tr></table>" +
+      (function () { var at = c.att || A.att(st); return at.pct == null ? "" : '<div class="cx-att">نسبة الحضور: <b>' + A.d(at.pct) + "%</b> (غياب " + A.d(at.abs) + " يوم من " + A.d(at.days) + ")" + (at.fail ? ' - <b class="neg">أقل من الحد الأدنى ' + A.d(at.min) + "%</b>" : "") + "</div>"; })() +
       '<table class="cx-tab"><thead><tr><th>المادة الدراسية</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>درجة الطالب</th><th>التقدير / الحالة</th></tr></thead><tbody>';
     var minSum = 0, minAll = true;
     c.rows.forEach(function (r) {
@@ -101,6 +102,7 @@
     var pill = c.result === "ناجح" && term === "yr" ? "ناجح ومنقول للصف الأعلى" : c.result;
     var good = c.result === "ناجح";
     var msg = good ? "نهنئ الطالب / الطالبة على تفوقه واجتيازه جميع المواد الدراسية بنجاح."
+      : (c.att && c.att.fail && !c.fails.length) ? "الطالب لم يستوفِ شرط الحضور المطلوب (" + A.d(c.att.min) + "%)."
       : c.complete ? "برجاء مراجعة الكنترول بخصوص المواد التي لم تُجتز." : "لم تُرصد جميع الدرجات بعد، والنتيجة غير نهائية.";
     h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b></div>" +
       '<div><span>النتيجة النهائية</span><b class="cx-pill2' + (good ? "" : " bad") + '">' + esc(pill) + "</b></div>" +
@@ -182,10 +184,11 @@
     }).join("");
   }
   B.names = function (g) {
-    return listDoc("كشف أسماء طلاب " + g.name, g, A.studentsOf(g.id), [["الاسم", function (s) { return esc(s.name); }, 1], ["الفصل", function (s) { return A.d(esc(s.cls)); }], ["رقم الجلوس", function (s) { return A.d(esc(s.seat)); }], ["اللجنة", function (s) { return A.d(esc(s.committee)); }], ["حالة القيد", function (s) { return esc(s.status); }]]);
+    return listDoc("كشف أسماء طلاب " + g.name, g, A.studentsOf(g.id), [["الاسم", function (s) { return esc(s.name); }, 1], ["الفصل", function (s) { return A.d(esc(s.cls)); }], ["رقم الجلوس", function (s) { return A.d(esc(s.seat)); }], ["اللجنة", function (s) { return A.d(esc(s.committee)); }] ]);
   };
   B.absence = function (g) {
-    return listDoc("كشف الغياب", g, A.studentsOf(g.id).filter(function (s) { return s.absent; }), [["الاسم", function (s) { return esc(s.name); }, 1], ["الفصل", function (s) { return A.d(esc(s.cls)); }], ["رقم الجلوس", function (s) { return A.d(esc(s.seat)); }], ["اللجنة", function (s) { return A.d(esc(s.committee)); }]]);
+    var rows = A.studentsOf(g.id).map(function (s) { return { s: s, a: A.att(s) }; }).filter(function (x) { return x.a.abs > 0; });
+    return listDoc("كشف الغياب", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["الفصل", function (x) { return A.d(esc(x.s.cls)); }], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["غياب الفصل الأول", function (x) { return A.d(x.s.abs1 == null ? 0 : x.s.abs1); }], ["غياب الفصل الثاني", function (x) { return A.d(x.s.abs2 == null ? 0 : x.s.abs2); }], ["إجمالي الغياب", function (x) { return A.d(x.a.abs); }], ["نسبة الحضور", function (x) { return x.a.pct == null ? "-" : A.d(x.a.pct) + "%"; }], ["أقل من الحد الأدنى", function (x) { return x.a.fail ? "نعم" : "لا"; }]]);
   };
   B.second = function (g) {
     var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, "yr") }; }).filter(function (x) { return x.c.result === "دور ثان"; });
@@ -194,7 +197,7 @@
   B.general = function (g) {
     var term = db.ui.term, ranks = term === "r2" ? {} : A.ranks(g.id, term);
     var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, term) }; }).filter(function (x) { return !x.c.na; });
-    return listDoc("كشف النتيجة العامة", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المجموع", function (x) { return A.d(x.c.total); }], ["%", function (x) { return A.d(x.c.pct); }], ["التقدير", function (x) { return esc(x.c.grade); }], ["الترتيب", function (x) { return A.d(ranks[x.s.id] || ""); }], ["النتيجة", function (x) { return esc(x.c.result); }]]);
+    return listDoc("كشف النتيجة العامة", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المجموع", function (x) { return A.d(x.c.total); }], ["%", function (x) { return A.d(x.c.pct); }], ["التقدير", function (x) { return esc(x.c.grade); }], ["الترتيب", function (x) { return A.d(ranks[x.s.id] || ""); }], ["الحضور", function (x) { var at = x.c.att || A.att(x.s); return at.pct == null ? "-" : A.d(at.pct) + "%"; }], ["النتيجة", function (x) { return esc(x.c.result); }]]);
   };
 
   V.print = function () {

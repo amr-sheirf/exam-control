@@ -52,7 +52,7 @@ var App = window.App = {};
   function blank() {
     return {
       v: 2,
-      settings: { directorate: "", admin: "", school: "", eduType: App.EDU_TYPES[0], stage: "", dataOfficer: "", controlHead: "", committeeHead: "", principal: "", year: "2026 / 2027", footer: "", logo: "", indic: false, passPct: 50, maxFails: 2, scale: JSON.parse(JSON.stringify(App.SCALE)), seatDigits: 5 },
+      settings: { directorate: "", admin: "", school: "", eduType: App.EDU_TYPES[0], stage: "", dataOfficer: "", controlHead: "", committeeHead: "", principal: "", year: "2026 / 2027", footer: "", logo: "", indic: false, passPct: 50, maxFails: 2, days1: 0, days2: 0, attMin: 70, scale: JSON.parse(JSON.stringify(App.SCALE)), seatDigits: 5 },
       grades: [], subjects: [], students: [], committees: [], marks: { t1: {}, t2: {}, r2: {} },
       ui: { grade: "", term: "t1", mode: "w", lastBackup: 0, dirty: 0 }
     };
@@ -159,6 +159,16 @@ var App = window.App = {};
   };
   App.minSet = function (s) { return s.min != null && s.min !== "" && !isNaN(s.min); };
   App.minOf = function (s) { return (s.min != null && !isNaN(s.min)) ? +s.min : Math.ceil((s.a + s.w) * (App.db.settings.passPct || 50) / 100); };
+  // attendance: study days of both terms minus recorded absence days
+  function num0(v) { return v == null || v === "" || isNaN(v) ? 0 : +v; }
+  App.att = function (st) {
+    var s = App.db.settings, days = num0(s.days1) + num0(s.days2), min = s.attMin == null ? 70 : +s.attMin;
+    var rec = (st.abs1 != null && st.abs1 !== "") || (st.abs2 != null && st.abs2 !== "");
+    var abs = num0(st.abs1) + num0(st.abs2);
+    var pct = days > 0 ? App.r1(Math.max(0, days - abs) / days * 100) : null;
+    return { days: days, abs: abs, recorded: rec, pct: pct, min: min, fail: pct != null && pct + 1e-9 < min };
+  };
+
   App.addDefaultSubjects = function (gid, stage) {
     var st = App.STAGES[stage || App.db.settings.stage]; if (!st) return;
     st.subs.forEach(function (x) {
@@ -202,15 +212,16 @@ var App = window.App = {};
       if (s.mustPass && pass === false) fails.push(s);
     });
     var pct = max ? total / max * 100 : 0, res;
-    if (st.absent) res = "غائب";
-    else if (missing) res = "غير مكتمل";
+    if (missing) res = "غير مكتمل";
     else if (term === "t1") res = fails.length ? "متعثر" : "ناجح";
     else res = !fails.length ? "ناجح" : (fails.length <= db.settings.maxFails ? "دور ثان" : "راسب");
-    return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing };
+    var at = App.att(st);
+    if (at.fail && res === "ناجح") res = "غير مستوفٍ للحضور";
+    return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing, att: at };
   };
   function calcR2(st, subs) {
     var yr = App.calc(st, "yr");
-    if (yr.result !== "دور ثان") return { rows: [], total: 0, max: 0, pct: 0, grade: "", fails: [], missing: 0, result: "—", complete: true, na: true };
+    if (yr.result !== "دور ثان") return { rows: [], total: 0, max: 0, pct: 0, grade: "", fails: [], missing: 0, result: "—", complete: true, na: true, att: App.att(st) };
     var rows = [], missing = 0, fails = [];
     yr.fails.forEach(function (s) {
       var m = mk("r2", st.id, s.id), smax = s.a + s.w, t = null;
@@ -220,11 +231,13 @@ var App = window.App = {};
       rows.push({ sub: s, a: m.a == null ? null : m.a, w: m.w == null ? null : m.w, t: t, max: smax, pass: pass });
       if (pass === false) fails.push(s);
     });
-    return { rows: rows, total: 0, max: 0, pct: 0, grade: "", fails: fails, missing: missing, result: missing ? "غير مكتمل" : (fails.length ? "راسب" : "ناجح"), complete: !missing };
+    var at2 = App.att(st), res2 = missing ? "غير مكتمل" : (fails.length ? "راسب" : "ناجح");
+    if (at2.fail && res2 === "ناجح") res2 = "غير مستوفٍ للحضور";
+    return { rows: rows, total: 0, max: 0, pct: 0, grade: "", fails: fails, missing: missing, result: res2, complete: !missing, att: at2 };
   }
   App.ranks = function (gid, term) {
     var list = App.studentsOf(gid).map(function (s) { return { s: s, c: App.calc(s, term) }; })
-      .filter(function (x) { return x.c.complete && !x.c.na && !x.s.absent; });
+      .filter(function (x) { return x.c.complete && !x.c.na; });
     list.sort(function (a, b) { return b.c.total - a.c.total; });
     var map = {}, r = 0, prev = null;
     list.forEach(function (x, i) { if (prev === null || x.c.total !== prev) { r = i + 1; prev = x.c.total; } map[x.s.id] = r; });
@@ -309,12 +322,15 @@ var App = window.App = {};
       else if (!App.nidInfo(s.nid)) add("خطأ", s, "الرقم القومي غير صحيح");
       else { var inf = App.nidInfo(s.nid); if (inf.gender !== s.gender) add("خطأ", s, "النوع لا يطابق الرقم القومي"); }
       if (!s.code) add("ناقص", s, "كود الطالب ناقص");
-      if (App.STATUSES.indexOf(s.status) < 0) add("خطأ", s, "حالة القيد غير معتمدة");
       if (!s.cls) add("ناقص", s, "الفصل غير محدد");
       if (!s.seat) add("ناقص", s, "رقم الجلوس غير محدد");
       if (!s.secret) add("ناقص", s, "الرقم السري غير محدد");
       if (!s.committee) add("ناقص", s, "رقم اللجنة غير محدد");
+      var at = App.att(s);
+      if (at.days > 0 && !at.recorded) add("حضور", s, "أيام الغياب غير مسجلة");
+      else if (at.fail) add("حضور", s, "نسبة الحضور " + at.pct + "% أقل من الحد الأدنى " + at.min + "% (غياب " + at.abs + " يوم من " + at.days + ")");
     });
+    if ((+db.settings.days1 || 0) + (+db.settings.days2 || 0) <= 0) out.push({ cat: "ناقص", id: "", name: "أيام الدراسة", msg: "أيام الدراسة للفصلين غير مضبوطة، وشرط الحضور لا يُحسب حتى تضبطها من الإعدادات" });
     db.committees.forEach(function (c) {
       var n = db.students.filter(function (s) { return String(s.committee) === String(c.no); }).length;
       if (n > c.cap) out.push({ cat: "خطأ", id: "", name: "لجنة " + c.no, msg: "عدد الطلاب (" + n + ") أكبر من سعة اللجنة (" + c.cap + ")" });

@@ -73,7 +73,7 @@ td.bad,td.ok,td.mid{font-weight:700}
 .note,.empty{text-align:center;padding:10px}
 .logoRow{display:flex;gap:16px;align-items:center;margin-top:12px}
 .logo-prev{max-height:70px;max-width:160px}
-.marks input.mi{width:62px;text-align:center;padding:5px}
+.marks input.mi{width:54px;text-align:center;padding:5px}
 .marks th.mx{background:var(--card)8e6;color:var(--navy)}
 .marks td.dis{background:var(--th)}
 .marks td.tot,.marks td.pct{font-weight:700}
@@ -196,6 +196,8 @@ tr.nomin td{background:#FFE2DE}
 .cx-underline{width:42mm;height:3px;background:var(--red);margin:0 auto 2.5mm;border-radius:2px}
 .cx-grade{text-align:center;font-size:12pt;margin-bottom:11mm}
 .cx-sub{text-align:center;font-size:9.5pt;color:var(--muted);margin:-8mm 0 8mm}
+.cx-att{text-align:center;font-size:9.5pt;color:var(--navy);margin:-3mm 0 6mm}
+.cx-att .neg{color:var(--alert)}
 .cx-info{width:100%;border-collapse:collapse;font-size:11pt;border:1px solid var(--navy);margin-bottom:6mm}
 .cx-info th,.cx-info td{border:1px solid #bfb3a6;padding:4.2mm 3mm;text-align:right;white-space:normal}
 .cx-info th{background:var(--vanilla-deep);font-size:10pt;width:21%}
@@ -232,3 +234,11 @@ tr.nomin td{background:#FFE2DE}
 .picklist input{width:auto;margin:0;flex:none}
 .picklist .pn{flex:1;font-size:14px}
 .picklist .pm{font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* attendance cells */
+.abi{width:46px;text-align:center;padding:4px 3px}
+.attc{font-weight:700;white-space:nowrap;padding:4px 5px;font-size:13px}
+.attc.bad{color:var(--alert)}
+.marks td.ab{padding:4px 6px}
+.marks th,.marks td{padding:4px 5px}
+.marks td.nm,.marks th:nth-child(2){white-space:normal}
