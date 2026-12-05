@@ -22,6 +22,7 @@
       <div class="ctxname" id="ctxSchool">كنترول المدرسة</div>
       <label>الصف <select id="ctxGrade"></select></label>
       <label>الفترة <select id="ctxTerm"></select></label>
+      <button data-act="logout" class="mini" title="تسجيل الخروج">خروج 🔒</button>
     </header>
     <div id="bkBanner" class="banner" hidden>لديك تعديلات غير محفوظة في نسخة احتياطية. <button id="bkGo" class="mini">حفظ نسخة احتياطية</button></div>
     <section id="content"></section>
@@ -33,8 +34,9 @@
 <script src="core.js"></script>
 <script src="views.js"></script>
 <script src="print.js"></script>
+<script src="auth.js"></script>
 <script>
-App.boot();
+App.start();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
 </script>
 </body>

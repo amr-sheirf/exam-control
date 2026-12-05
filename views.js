@@ -599,15 +599,17 @@
   // ---------- backup
   V.backup = function () {
     var lb = db.ui.lastBackup ? new Date(db.ui.lastBackup).toLocaleString("ar-EG") : "لم تؤخذ نسخة بعد";
-    return '<h2 class="ptitle">النسخ الاحتياطي والاسترجاع</h2><div class="card"><p>البيانات محفوظة داخل المتصفح على هذا الجهاز فقط. إذا مُسحت بيانات المتصفح أو تغير الجهاز تضيع. احفظ النسخة في مكان آمن.</p><p>آخر نسخة احتياطية: <b>' + esc(lb) + '</b></p><div class="toolbar"><button class="primary" data-act="backup">حفظ نسخة احتياطية (ملف)</button><button data-act="restore">استرجاع نسخة احتياطية</button><input type="file" id="fileRestore" accept=".json,application/json" hidden></div><p class="muted">ملف النسخة يحتوي أسماء وأرقام قومية للطلاب. لا ترسله لأحد ولا ترفعه على الإنترنت.</p></div>';
+    return '<h2 class="ptitle">النسخ الاحتياطي والاسترجاع</h2><div class="card"><p>البيانات محفوظة مشفّرة داخل المتصفح على هذا الجهاز فقط. النسخة الاحتياطية تُشفَّر بنفس كلمة المرور (ولا تُسترجع كلمة المرور إذا نُسيت). إذا مُسحت بيانات المتصفح أو تغير الجهاز تضيع. احفظ النسخة في مكان آمن.</p><p>آخر نسخة احتياطية: <b>' + esc(lb) + '</b></p><div class="toolbar"><button class="primary" data-act="backup">حفظ نسخة احتياطية (ملف)</button><button data-act="restore">استرجاع نسخة احتياطية</button><input type="file" id="fileRestore" accept=".json,application/json" hidden></div><p class="muted">ملف النسخة يحتوي أسماء وأرقام قومية للطلاب. لا ترسله لأحد ولا ترفعه على الإنترنت.</p></div>';
   };
   V.backup_after = function () {
     $("#fileRestore").onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       var r = new FileReader();
       r.onload = function () {
+        var d0; try { d0 = JSON.parse(r.result); } catch (err) { alert("الملف غير صالح"); return; }
+        if (d0 && d0.enc) { A.decryptBackup(d0).then(doApply, function () { alert("كلمة المرور غير صحيحة أو الملف تالف"); }); } else doApply(d0);
+        function doApply(d) {
         try {
-          var d = JSON.parse(r.result);
           if (!d || (d.v !== 2 && !Array.isArray(d.students))) throw 0;
           if (!A.confirm("سيتم استبدال كل البيانات الحالية بالنسخة (" + (d.students || []).length + " طالب). متابعة؟")) return;
           if (d.v !== 2) { var b = A.blank(); b.students = d.students.map(function (x) { x.id = x.id || A.uid(); return x; }); d = b; d.migrated = true; }
@@ -618,14 +620,13 @@
           ["t1", "t2", "r2"].forEach(function (t) { if (!db.marks[t]) db.marks[t] = {}; });
           db.ui.dirty = 0; A.save(true); A.toast("تم استرجاع النسخة"); render();
         } catch (err) { alert("الملف غير صالح"); }
+        }
       };
       r.readAsText(f); e.target.value = "";
     };
   };
   H.backup = function () {
-    var copy = JSON.parse(JSON.stringify(db)); copy.exportedAt = new Date().toISOString(); copy.app = "exam-control";
-    A.download("control-backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(copy), "application/json");
-    db.ui.lastBackup = Date.now(); db.ui.dirty = 0; A.save(true); A.toast("تم تنزيل النسخة الاحتياطية"); render();
+    A.exportBackup().then(function () { db.ui.lastBackup = Date.now(); db.ui.dirty = 0; A.save(true); A.toast("تم تنزيل النسخة الاحتياطية المشفرة"); render(); });
   };
   H.restore = function () { $("#fileRestore").click(); };
 
@@ -636,6 +637,7 @@
     h += '<div class="card"><h3>التقديرات (النسبة المئوية الدنيا لكل تقدير)</h3><div class="wrap"><table><thead><tr><th>التقدير</th><th>من نسبة %</th><th></th></tr></thead><tbody>';
     s.scale.forEach(function (x, i) { h += '<tr><td><input data-sc="l" data-i="' + i + '" value="' + esc(x.label) + '"></td><td><input data-sc="m" data-i="' + i + '" value="' + x.min + '"></td><td><button class="mini del" data-act="delScale" data-i="' + i + '">حذف</button></td></tr>'; });
     h += '</tbody></table></div><div class="toolbar"><button data-act="addScale">+ إضافة تقدير</button><button data-act="defScale">استعادة الافتراضي</button></div></div>';
+    h += A.accountCard();
     h += '<div class="card"><h3>بيانات تجريبية والمسح</h3><div class="toolbar"><button data-act="demo">تحميل بيانات تجريبية (طلاب وهميون)</button><button class="del" data-act="wipe">مسح كل البيانات</button></div><p class="muted">البيانات التجريبية تُضاف للصف الحالي لتجربة النظام فقط.</p></div>';
     return h;
   };
