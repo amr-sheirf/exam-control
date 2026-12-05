@@ -46,8 +46,18 @@ var App = window.App = {};
   };
   App.EDU_TYPES = ["مدارس رسمية", "مدارس رسمية لغات", "مدارس رسمية متميزة لغات", "مدارس خاصة", "مدارس دولية", "تعليم فني", "مدارس تجريبية"];
   App.STATUSES = ["مستجد", "منقول", "معيد", "منقطع"];
-  App.SCALE = [{ min: 85, label: "ممتاز" }, { min: 75, label: "جيد جدًا" }, { min: 65, label: "جيد" }, { min: 50, label: "مقبول" }, { min: 0, label: "ضعيف" }];
+  App.SCALE = [{ min: 85, label: "ممتاز", act: "أنشطة إثرائية" }, { min: 75, label: "جيد جدًا", act: "رعاية وتحفيز" }, { min: 65, label: "جيد", act: "رفع كفاءة" }, { min: 50, label: "مقبول", act: "رفع مستوى" }, { min: 0, label: "ضعيف", act: "أنشطة علاجية" }];
   App.TERMS = { t1: "الفصل الدراسي الأول", t2: "الفصل الدراسي الثاني", yr: "المجموع السنوي", r2: "الدور الثاني" };
+  App.normScale = function (d) {
+    var n = 0;
+    ((d.settings && d.settings.scale) || []).forEach(function (b) {
+      if (typeof b.act !== "string") {
+        var def = App.SCALE.filter(function (x) { return x.min === b.min; })[0];
+        b.act = def ? def.act : ""; n++;
+      }
+    });
+    return n;
+  };
 
   function blank() {
     return {
@@ -78,6 +88,8 @@ var App = window.App = {};
     Object.keys(b.settings).forEach(function (k) { if (d.settings[k] == null) d.settings[k] = b.settings[k]; });
     Object.keys(b.ui).forEach(function (k) { if (d.ui[k] == null) d.ui[k] = b.ui[k]; });
     ["t1", "t2", "r2"].forEach(function (t) { if (!d.marks[t]) d.marks[t] = {}; });
+    App.normScale(d);
+    (d.students || []).forEach(function (s) { if (!s.status) s.status = "مستجد"; });
     var nn = App.normalizeMax(d); if (nn) d._norm = nn;
     return d;
   }
@@ -102,6 +114,48 @@ var App = window.App = {};
       n++;
     });
     return n;
+  };
+  // ---- class statistics (his layout: مقيّدون / حاضرون / غائبون / ناجحون / له برنامج علاجي / النسبة)
+  App.absAll = function (st, term, subs) {
+    subs = subs || App.subjectsOf(st.gradeId);
+    if (!subs.length) return false;
+    for (var i = 0; i < subs.length; i++) {
+      var m = App.getMark(term, st.id, subs[i].id);
+      if (!(m.a === "غ" || m.w === "غ")) return false;
+    }
+    return true;
+  };
+  App.stat = function (gid, term, cls) {
+    var subs = App.subjectsOf(gid), list = App.studentsOf(gid).filter(function (s) { return !cls || s.cls === cls; });
+    var mk = function () { return { b: 0, g: 0 }; };
+    var o = { enr: mk(), pre: mk(), abs: mk(), pass: mk(), rem: mk() };
+    list.forEach(function (st) {
+      var male = st.gender !== "أنثى", c = App.calc(st, term), ab = App.absAll(st, term, subs);
+      var inc = function (k) { if (male) o[k].b++; else o[k].g++; };
+      inc("enr");
+      if (ab) inc("abs"); else inc("pre");
+      if (!ab && c.result === "ناجح") inc("pass");
+      if (c.complete && c.pct < 50) inc("rem");
+    });
+    return o;
+  };
+  App.f2 = function (x) { if (x == null || !isFinite(x)) return "—"; return App.d((Math.round(x * 100) / 100).toFixed(2)); };
+  App.statHtml = function (g, term, cls) {
+    var o = App.stat(g.id, term, cls);
+    var grp = [["مقيّدون", "enr"], ["حاضرون", "pre"], ["غائبون", "abs"], ["ناجحون", "pass"], ["له برنامج علاجي", "rem"]];
+    function pct(k) {
+      var p = k === "b" ? o.pre.b : k === "g" ? o.pre.g : o.pre.b + o.pre.g;
+      var s = k === "b" ? o.pass.b : k === "g" ? o.pass.g : o.pass.b + o.pass.g;
+      return p ? App.f2(s / p * 100) : "—";
+    }
+    var h = '<table class="stab"><thead><tr>';
+    grp.forEach(function (x) { h += '<th class="g" colspan="3">' + x[0] + "</th>"; });
+    h += '<th class="g pch" colspan="3" rowspan="2">النسبة %</th></tr><tr>';
+    grp.forEach(function () { h += '<th class="s">بنون</th><th class="s">بنات</th><th class="s">جملة</th>'; });
+    h += "</tr></thead><tbody><tr>";
+    grp.forEach(function (x) { var v = o[x[1]]; h += "<td>" + App.d(v.b) + "</td><td>" + App.d(v.g) + '</td><td class="tot">' + App.d(v.b + v.g) + "</td>"; });
+    h += "<td>" + pct("b") + "</td><td>" + pct("g") + '</td><td class="tot">' + pct("t") + "</td></tr></tbody></table>";
+    return h;
   };
   App.db = load();
   App.migratedFix = function () {
@@ -186,12 +240,15 @@ var App = window.App = {};
     if (val == null) delete t[sid][subId][field]; else t[sid][subId][field] = val;
   };
   function sv(x) { return x === "غ" ? 0 : x; }
-  function gradeLabel(pct) {
+  function gradeBand(pct) {
     var sc = App.db.settings.scale.slice().sort(function (a, b) { return b.min - a.min; });
-    for (var i = 0; i < sc.length; i++) if (pct + 1e-9 >= sc[i].min) return sc[i].label;
-    return sc.length ? sc[sc.length - 1].label : "";
+    for (var i = 0; i < sc.length; i++) if (pct + 1e-9 >= sc[i].min) return sc[i];
+    return sc.length ? sc[sc.length - 1] : null;
   }
+  function gradeLabel(pct) { var b = gradeBand(pct); return b ? b.label : ""; }
   App.gradeLabel = gradeLabel;
+  // the action recommended for a grade band (أنشطة إثرائية ... أنشطة علاجية)
+  App.gradeAct = function (pct) { var b = gradeBand(pct); return b && b.act ? b.act : ""; };
 
   App.calc = function (st, term) {
     var db = App.db, subs = App.subjectsOf(st.gradeId);
@@ -213,7 +270,7 @@ var App = window.App = {};
     });
     var pct = max ? total / max * 100 : 0, res;
     if (missing) res = "غير مكتمل";
-    else if (term === "t1") res = fails.length ? "متعثر" : "ناجح";
+    else if (term === "t1") res = fails.length ? "برنامج علاجي" : "ناجح";
     else res = !fails.length ? "ناجح" : (fails.length <= db.settings.maxFails ? "دور ثان" : "راسب");
     var at = App.att(st);
     if (at.fail && res === "ناجح") res = "غير مستوفٍ للحضور";

@@ -197,6 +197,8 @@ tr.nomin td{background:#FFE2DE}
 .cx-grade{text-align:center;font-size:12pt;margin-bottom:11mm}
 .cx-sub{text-align:center;font-size:9.5pt;color:var(--muted);margin:-8mm 0 8mm}
 .attc.na{color:#9a8f88;font-weight:400}
+.gact{display:block;font-size:10px;font-weight:400;color:#7a6f68;margin-top:2px}
+.cx-act{display:block;font-size:9pt;font-style:normal;color:var(--alert);margin-top:1mm;font-weight:700}
 .cx-att{text-align:center;font-size:9.5pt;color:var(--navy);margin:-3mm 0 6mm}
 .cx-att .neg{color:var(--alert)}
 .cx-info{width:100%;border-collapse:collapse;font-size:11pt;border:1px solid var(--navy);margin-bottom:6mm}
@@ -243,3 +245,12 @@ tr.nomin td{background:#FFE2DE}
 .marks td.ab{padding:4px 6px}
 .marks th,.marks td{padding:4px 5px}
 .marks td.nm,.marks th:nth-child(2){white-space:normal}
+
+/* class statistics table (his layout) */
+.stab{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+.stab th,.stab td{border:1px solid #8a7f76;text-align:center;padding:6px 4px;white-space:nowrap}
+.stab th.g{background:#FFC000;color:#1b1b28;font-weight:800;font-size:14px}
+.stab th.s{background:#BDD7EE;color:#1b1b28;font-weight:700}
+.stab td{background:#fff;font-weight:700;font-size:15px}
+.stab td.tot{background:#f6f6f6}
+@media print{.stab th.g{background:#FFC000 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.stab th.s{background:#BDD7EE !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.stabwrap{width:100%}}

@@ -13,6 +13,7 @@
     ["names", "كشف أسماء الطلاب", "P"],
     ["absence", "كشف الغياب", "P"],
     ["second", "كشف طلاب الدور الثاني", "P"],
+    ["stat", "إحصاء الفصل (مقيّدون / حاضرون / غائبون / ناجحون / النسبة)", "L"],
     ["general", "كشف النتيجة العامة", "P"]
   ];
   state.pdoc = state.pdoc || "";
@@ -53,7 +54,7 @@
           if (term === "r2") h += "<td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
           else h += "<td>" + (r && r.a != null ? A.d(r.a) : "") + "</td><td>" + (r && r.w != null ? A.d(r.w) : "") + "</td><td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
         });
-        if (term !== "r2") h += "<td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "</td><td>" + esc(c.grade) + "</td><td>" + A.d(ranks[st.id] || "") + "</td>";
+        if (term !== "r2") h += "<td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "</td><td>" + esc(c.grade) + (A.gradeAct(c.pct) ? '<small class="gact">' + esc(A.gradeAct(c.pct)) + "</small>" : "") + "</td><td>" + A.d(ranks[st.id] || "") + "</td>";
         h += "<td>" + esc(c.na ? "" : c.result) + "</td></tr>";
       });
       h += "</tbody></table>" + sigs() + "</section>";
@@ -104,7 +105,7 @@
     var msg = good ? "نهنئ الطالب / الطالبة على تفوقه واجتيازه جميع المواد الدراسية بنجاح."
       : (c.att && c.att.fail && !c.fails.length) ? "الطالب لم يستوفِ شرط الحضور المطلوب (" + A.d(c.att.min) + "%)."
       : c.complete ? "برجاء مراجعة الكنترول بخصوص المواد التي لم تُجتز." : "لم تُرصد جميع الدرجات بعد، والنتيجة غير نهائية.";
-    h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b></div>" +
+    h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b>" + (A.gradeAct(c.pct) ? '<i class="cx-act">' + esc(A.gradeAct(c.pct)) + "</i>" : "") + "</div>" +
       '<div><span>النتيجة النهائية</span><b class="cx-pill2' + (good ? "" : " bad") + '">' + esc(pill) + "</b></div>" +
       '<div class="cx-msg">' + esc(msg) + "</div></div>";
     h += '<div class="cx-sigs"><div><b>رئيس لجنة النظام والمراقبة</b><i>' + esc(s.controlHead || "") + '</i><span class="cx-dots"></span></div>' +
@@ -126,7 +127,7 @@
     if (!list.length) return "<p>لا يوجد طلاب مكتملو الدرجات للتقدير.</p>";
     return list.map(function (s) {
       var c = A.calc(s, term);
-      return '<section class="pg praise"><div class="frame">' + (db.settings.logo ? '<img class="plogo" src="' + db.settings.logo + '" alt="">' : "") + "<div>" + esc(db.settings.admin) + " - <b>" + esc(db.settings.school) + "</b></div><h1>شهادة تقدير</h1><p>تتقدم إدارة المدرسة بخالص التهنئة للطالب / الطالبة</p><h2>" + esc(s.name) + "</h2><p>" + esc(g.name) + " - " + esc(A.TERMS[term]) + " - العام الدراسي " + A.d(esc(db.settings.year)) + "</p><p>لحصوله على تقدير <b>" + esc(c.grade) + "</b> بنسبة <b>" + A.d(c.pct) + "%</b> وترتيبه <b>" + A.d(ranks[s.id]) + "</b> على الصف. متمنين له دوام التفوق.</p>" + sigs() + "</div></section>";
+      return '<section class="pg praise"><div class="frame">' + (db.settings.logo ? '<img class="plogo" src="' + db.settings.logo + '" alt="">' : "") + "<div>" + esc(db.settings.admin) + " - <b>" + esc(db.settings.school) + "</b></div><h1>شهادة تقدير</h1><p>تتقدم إدارة المدرسة بخالص التهنئة للطالب / الطالبة</p><h2>" + esc(s.name) + "</h2><p>" + esc(g.name) + " - " + esc(A.TERMS[term]) + " - العام الدراسي " + A.d(esc(db.settings.year)) + "</p><p>لحصوله على تقدير <b>" + esc(c.grade) + "</b> بنسبة <b>" + A.d(c.pct) + "%</b> وترتيبه <b>" + A.d(ranks[s.id]) + "</b> على الصف." + (A.gradeAct(c.pct) ? " ويُقترح له: <b>" + esc(A.gradeAct(c.pct)) + "</b>." : "") + " متمنين له دوام التفوق.</p>" + sigs() + "</div></section>";
     }).join("");
   };
   B.seatcards = function (g) {
@@ -172,7 +173,7 @@
     var term = db.ui.term, list = A.studentsOf(g.id).filter(function (s) { return !state.pstu || s.id === state.pstu; }), out = [];
     list.forEach(function (s) {
       var c = A.calc(s, term); if (c.na) return;
-      out.push('<div class="notice"><h3>إخطار ولي الأمر - ' + esc(db.settings.school) + "</h3><p>السيد ولي أمر الطالب / الطالبة: <b>" + esc(s.name) + "</b> (" + esc(g.name) + ") رقم الجلوس " + A.d(esc(s.seat)) + "</p><p>نحيطكم علمًا بأن نتيجة " + esc(A.TERMS[term]) + " للعام الدراسي " + A.d(esc(db.settings.year)) + ": <b>" + esc(c.result) + "</b>" + (term !== "r2" && c.complete ? " بمجموع " + A.d(c.total) + " من " + A.d(c.max) + " ونسبة " + A.d(c.pct) + "% وتقدير " + esc(c.grade) : "") + "." + (c.fails.length ? " المواد التي لم يجتزها: " + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "." : "") + "</p><p>برجاء التوقيع بالعلم: ........................</p>" + (db.settings.footer ? "<small>" + esc(db.settings.footer) + "</small>" : "") + "</div>");
+      out.push('<div class="notice"><h3>إخطار ولي الأمر - ' + esc(db.settings.school) + "</h3><p>السيد ولي أمر الطالب / الطالبة: <b>" + esc(s.name) + "</b> (" + esc(g.name) + ") رقم الجلوس " + A.d(esc(s.seat)) + "</p><p>نحيطكم علمًا بأن نتيجة " + esc(A.TERMS[term]) + " للعام الدراسي " + A.d(esc(db.settings.year)) + ": <b>" + esc(c.result) + "</b>" + (term !== "r2" && c.complete ? " بمجموع " + A.d(c.total) + " من " + A.d(c.max) + " ونسبة " + A.d(c.pct) + "% وتقدير " + esc(c.grade) + (A.gradeAct(c.pct) ? "، ويُقترح له: " + esc(A.gradeAct(c.pct)) : "") : "") + "." + (c.fails.length ? " المواد التي لم يجتزها: " + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "." : "") + "</p><p>برجاء التوقيع بالعلم: ........................</p>" + (db.settings.footer ? "<small>" + esc(db.settings.footer) + "</small>" : "") + "</div>");
     });
     return out.length ? chunk(out, 4).map(function (p) { return '<section class="pg">' + p.join("") + "</section>"; }).join("") : "<p>لا توجد بيانات.</p>";
   };
@@ -194,10 +195,13 @@
     var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, "yr") }; }).filter(function (x) { return x.c.result === "دور ثان"; });
     return listDoc("كشف طلاب الدور الثاني", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المواد المطلوب امتحانها", function (x) { return esc(x.c.fails.map(function (f) { return f.name; }).join("، ")); }]]);
   };
+  B.stat = function (g) {
+    return '<section class="pg">' + hdr("إحصاء " + g.name, A.TERMS[db.ui.term] + (A.state.rs ? " - الفصل " + A.state.rs : "")) + '<div class="stabwrap">' + A.statHtml(g, db.ui.term, A.state.rs || "") + "</div>" + sigs() + "</section>";
+  };
   B.general = function (g) {
     var term = db.ui.term, ranks = term === "r2" ? {} : A.ranks(g.id, term);
     var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, term) }; }).filter(function (x) { return !x.c.na; });
-    return listDoc("كشف النتيجة العامة", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المجموع", function (x) { return A.d(x.c.total); }], ["%", function (x) { return A.d(x.c.pct); }], ["التقدير", function (x) { return esc(x.c.grade); }], ["الترتيب", function (x) { return A.d(ranks[x.s.id] || ""); }], ["الحضور", function (x) { var at = x.c.att || A.att(x.s); return at.pct == null ? "-" : A.d(at.pct) + "%"; }], ["النتيجة", function (x) { return esc(x.c.result); }]]);
+    return listDoc("كشف النتيجة العامة", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المجموع", function (x) { return A.d(x.c.total); }], ["%", function (x) { return A.d(x.c.pct); }], ["التقدير", function (x) { return esc(x.c.grade); }], ["الإجراء المقترح", function (x) { return esc(A.gradeAct(x.c.pct)); }], ["الترتيب", function (x) { return A.d(ranks[x.s.id] || ""); }], ["الحضور", function (x) { var at = x.c.att || A.att(x.s); return at.pct == null ? "-" : A.d(at.pct) + "%"; }], ["النتيجة", function (x) { return esc(x.c.result); }]]);
   };
 
   V.print = function () {
