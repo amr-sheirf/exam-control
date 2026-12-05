@@ -46,7 +46,7 @@
     document.body.classList.toggle("nav-open", false);
   }
   function render() {
-    A.migratedFix();
+    A.migratedFix(); db.subjects.forEach(function (s) { if (s.min == null) s.min = A.minOf(s); });
     var r = curRoute(); if (!V[r]) r = "home";
     renderShell();
     var box = $("#content");
@@ -155,19 +155,19 @@
     if (!g) return '<h2 class="ptitle">الصفوف والمواد</h2>' + needGrade("اختر المرحلة الدراسية أولًا لإنشاء الصفوف.");
     var subs = A.subjectsOf(g.id), tA = 0, tW = 0;
     var h = '<h2 class="ptitle">الصفوف والمواد - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addSub">+ إضافة مادة</button><button data-act="defSubs">استعادة المواد الافتراضية</button><button data-act="copySubs">نسخ المواد لباقي الصفوف</button><button data-act="renGrade">تعديل اسم الصف</button></div>';
-    h += '<div class="wrap"><table><thead><tr><th>م</th><th>المادة</th><th>درجة التقييمات</th><th>درجة التحريري</th><th>النهاية العظمى</th><th>تدخل في المجموع</th><th>شرط للنجاح</th><th>إجراءات</th></tr></thead><tbody>';
+    h += '<div class="wrap"><table><thead><tr><th>م</th><th>المادة</th><th>درجة التقييمات</th><th>درجة التحريري</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>تدخل في المجموع</th><th>شرط للنجاح</th><th>إجراءات</th></tr></thead><tbody>';
     subs.forEach(function (s, i) {
       if (s.inTotal) { tA += s.a; tW += s.w; }
-      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "</td><td>" + s.a + "</td><td>" + s.w + "</td><td>" + (s.a + s.w) + "</td><td>" + (s.inTotal ? "نعم" : "لا") + "</td><td>" + (s.mustPass ? "نعم" : "لا") +
+      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "</td><td>" + s.a + "</td><td>" + s.w + "</td><td>" + (s.a + s.w) + "</td><td>" + A.minOf(s) + "</td><td>" + (s.inTotal ? "نعم" : "لا") + "</td><td>" + (s.mustPass ? "نعم" : "لا") +
         '</td><td><button class="mini" data-act="editSub" data-id="' + s.id + '">تعديل</button><button class="mini" data-act="upSub" data-id="' + s.id + '">▲</button><button class="mini" data-act="dnSub" data-id="' + s.id + '">▼</button><button class="mini del" data-act="delSub" data-id="' + s.id + '">حذف</button></td></tr>';
     });
-    h += '</tbody><tfoot><tr><td colspan="2">المجموع الكلي (المواد التي تدخل في المجموع)</td><td>' + tA + "</td><td>" + tW + "</td><td>" + (tA + tW) + '</td><td colspan="3"></td></tr></tfoot></table></div>';
+    h += '</tbody><tfoot><tr><td colspan="2">المجموع الكلي (المواد التي تدخل في المجموع)</td><td>' + tA + "</td><td>" + tW + "</td><td>" + (tA + tW) + '</td><td colspan="4"></td></tr></tfoot></table></div>';
     if (!subs.length) h += '<p class="empty">لا توجد مواد لهذا الصف.</p>';
-    h += '<p class="note">الصفوف: ' + db.grades.map(function (x) { return esc(x.name); }).join(" - ") + ". نسب النجاح والتقديرات من صفحة الإعدادات.</p>";
+    h += '<p class="note">الصفوف: ' + db.grades.map(function (x) { return esc(x.name); }).join(" - ") + ". النهاية الصغرى لكل مادة تُضبط هنا أو من صفحة الإعدادات، والتقديرات من الإعدادات.</p>";
     return h;
   };
   function subFields() {
-    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات", type: "number", ph: "0" }, { k: "w", label: "درجة التحريري", type: "number", ph: "0" },
+    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات", type: "number", ph: "0" }, { k: "w", label: "درجة التحريري", type: "number", ph: "0" }, { k: "min", label: "النهاية الصغرى (حد النجاح في المادة)", type: "number", ph: "0" },
       { k: "inTotal", label: "تدخل في المجموع", type: "check" }, { k: "mustPass", label: "شرط للنجاح (الرسوب فيها يرسّب الطالب)", type: "check" }];
   }
   function subValidate(o) {
@@ -175,19 +175,20 @@
     var a = A.num(o.a || "0"), w = A.num(o.w || "0");
     if (typeof a !== "number" || typeof w !== "number") return "الدرجات لازم تكون أرقام";
     if (a + w <= 0) return "النهاية العظمى لازم تكون أكبر من صفر";
+    var mn = A.num(o.min || "0"); if (typeof mn !== "number" || mn < 0 || mn > a + w) return "النهاية الصغرى رقم من صفر إلى النهاية العظمى (" + (a + w) + ")";
     return "";
   }
   H.addSub = function () {
     var g = A.curGrade();
-    A.openForm("إضافة مادة", subFields(), { a: 40, w: 60, inTotal: true, mustPass: true }, function (o) {
-      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), inTotal: o.inTotal, mustPass: o.mustPass });
+    A.openForm("إضافة مادة", subFields(), { a: 40, w: 60, min: 50, inTotal: true, mustPass: true }, function (o) {
+      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), min: A.num(o.min || "0"), inTotal: o.inTotal, mustPass: o.mustPass });
       A.save(); render();
     }, subValidate);
   };
   H.editSub = function (el) {
     var s = db.subjects.filter(function (x) { return x.id === el.dataset.id; })[0];
-    A.openForm("تعديل مادة", subFields(), s, function (o) {
-      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.inTotal = o.inTotal; s.mustPass = o.mustPass; A.save(); render();
+    A.openForm("تعديل مادة", subFields(), Object.assign({}, s, { min: A.minOf(s) }), function (o) {
+      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.min = A.num(o.min || "0"); s.inTotal = o.inTotal; s.mustPass = o.mustPass; A.save(); render();
     }, subValidate);
   };
   H.delSub = function (el) {
@@ -220,7 +221,7 @@
       if (o.id === g.id) return;
       A.subjectsOf(o.id).forEach(function (s) { ["t1", "t2", "r2"].forEach(function (t) { Object.keys(db.marks[t]).forEach(function (k) { delete db.marks[t][k][s.id]; }); }); });
       db.subjects = db.subjects.filter(function (s) { return s.gradeId !== o.id; });
-      src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: o.id, name: s.name, a: s.a, w: s.w, inTotal: s.inTotal, mustPass: s.mustPass }); });
+      src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: o.id, name: s.name, a: s.a, w: s.w, min: A.minOf(s), inTotal: s.inTotal, mustPass: s.mustPass }); });
     });
     A.save(); A.toast("تم النسخ"); render();
   };
@@ -232,12 +233,12 @@
   // ---------- students
   function stuFields() {
     var g = A.curGrade();
-    return [{ k: "name", label: "الاسم", req: 1, full: 1 },
+    return [{ k: "code", label: "كود الطالب" }, { k: "name", label: "الاسم", req: 1, full: 1 },
       { k: "nid", label: "الرقم القومي (14 رقم)", type: "text", digits: 1, max: 14, inputmode: "numeric" },
       { k: "gender", label: "النوع", type: "select", opts: ["ذكر", "أنثى"] },
       { k: "gradeId", label: "الصف", type: "select", opts: db.grades.map(function (x) { return { v: x.id, l: x.name }; }) },
       { k: "cls", label: "الفصل", ph: "مثال: 1/3" },
-      { k: "status", label: "حالة القيد", type: "select", opts: ["مستجد", "باقي", "دمج"] },
+      { k: "status", label: "حالة القيد", type: "select", opts: A.STATUSES },
       { k: "enrollType", label: "نوع القيد", type: "select", opts: ["منتظم", "منتسب", "خدمات"] },
       { k: "religion", label: "الديانة", type: "select", opts: ["مسلم", "مسيحي"] },
       { k: "seat", label: "رقم الجلوس", digits: 1, inputmode: "numeric" },
@@ -249,6 +250,7 @@
   function stuValidate(o) {
     if (!o.name) return "الاسم مطلوب";
     if (o.nid && !/^\d{14}$/.test(o.nid)) return "الرقم القومي لازم يكون 14 رقم";
+    if (o.code) { var dc = db.students.filter(function (x) { return x !== editingStu && x.code === o.code; })[0]; if (dc) return "كود الطالب مسجل للطالب: " + dc.name; }
     var dup = db.students.filter(function (x) { return x !== editingStu && ((o.seat && x.seat === o.seat) || (o.nid && x.nid === o.nid) || (o.secret && x.secret === o.secret)); })[0];
     if (dup) return dup.seat === o.seat && o.seat ? "رقم الجلوس مستخدم مع: " + dup.name : (dup.nid === o.nid && o.nid ? "الرقم القومي مسجل للطالب: " : "الرقم السري مستخدم مع: ") + (dup.nid === o.nid && o.nid ? dup.name : dup.name);
     return "";
@@ -271,14 +273,14 @@
       if (state.ss && x.status !== state.ss) return false;
       if (state.sa === "1" && !x.absent) return false;
       if (state.sa === "0" && x.absent) return false;
-      if (q && (x.name + " " + x.nid + " " + x.seat + " " + x.secret + " " + x.committee).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (x.name + " " + (x.code || "") + " " + x.nid + " " + x.seat + " " + x.secret + " " + x.committee).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
-    var h = '<h2 class="ptitle">بيانات الطلاب - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addStu">+ إضافة طالب</button><button data-act="impStu">استيراد من ملف Excel/CSV</button><button data-act="expStu">تصدير CSV</button><button data-act="tplStu">نموذج الاستيراد</button></div>';
-    h += '<div class="bar"><input id="sq" type="search" placeholder="بحث بالاسم أو الرقم القومي أو رقم الجلوس..." value="' + esc(state.sq) + '"><select id="sc">' + opt(classesOf(g.id), state.sc, "كل الفصول") + '</select><select id="ss">' + opt(["مستجد", "باقي", "دمج"], state.ss, "كل حالات القيد") + '</select><select id="sa">' + opt([{ v: "1", l: "غائب فقط" }, { v: "0", l: "حاضر فقط" }], state.sa, "الحضور والغياب") + '</select><span class="count">عدد الطلاب: ' + list.length + " من " + all.length + "</span></div>";
-    h += '<div class="wrap"><table class="wide"><thead><tr><th>م</th><th>الاسم</th><th>الرقم القومي</th><th>النوع</th><th>حالة القيد</th><th>نوع القيد</th><th>الفصل</th><th>رقم الجلوس</th><th>الرقم السري</th><th>اللجنة</th><th>غياب</th><th>إجراءات</th></tr></thead><tbody>';
+    var h = '<h2 class="ptitle">بيانات الطلاب - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addStu">+ إضافة طالب</button><button data-act="impStu">استيراد من ملف Excel (xlsx)</button><button data-act="expStu">تصدير Excel</button><button data-act="tplStu">تحميل نموذج الاستيراد (xlsx)</button></div>';
+    h += '<div class="bar"><input id="sq" type="search" placeholder="بحث بالاسم أو الكود أو الرقم القومي أو رقم الجلوس..." value="' + esc(state.sq) + '"><select id="sc">' + opt(classesOf(g.id), state.sc, "كل الفصول") + '</select><select id="ss">' + opt(A.STATUSES, state.ss, "كل حالات القيد") + '</select><select id="sa">' + opt([{ v: "1", l: "غائب فقط" }, { v: "0", l: "حاضر فقط" }], state.sa, "الحضور والغياب") + '</select><span class="count">عدد الطلاب: ' + list.length + " من " + all.length + "</span></div>";
+    h += '<div class="wrap"><table class="wide"><thead><tr><th>م</th><th>كود الطالب</th><th>الاسم</th><th>الرقم القومي</th><th>النوع</th><th>حالة القيد</th><th>نوع القيد</th><th>الفصل</th><th>رقم الجلوس</th><th>الرقم السري</th><th>اللجنة</th><th>غياب</th><th>إجراءات</th></tr></thead><tbody>';
     list.forEach(function (x, i) {
-      h += '<tr class="' + (x.absent ? "absent" : "") + '"><td>' + (i + 1) + "</td><td>" + esc(x.name) + "</td><td>" + esc(x.nid) + "</td><td>" + esc(x.gender) + "</td><td>" + esc(x.status) + "</td><td>" + esc(x.enrollType) + "</td><td>" + esc(x.cls) + "</td><td>" + esc(x.seat) + "</td><td>" + esc(x.secret) + "</td><td>" + esc(x.committee) +
+      h += '<tr class="' + (x.absent ? "absent" : "") + '"><td>' + (i + 1) + "</td><td>" + esc(x.code) + "</td><td>" + esc(x.name) + "</td><td>" + esc(x.nid) + "</td><td>" + esc(x.gender) + "</td><td>" + esc(x.status) + "</td><td>" + esc(x.enrollType) + "</td><td>" + esc(x.cls) + "</td><td>" + esc(x.seat) + "</td><td>" + esc(x.secret) + "</td><td>" + esc(x.committee) +
         '</td><td><input type="checkbox" data-abs="' + x.id + '"' + (x.absent ? " checked" : "") + '></td><td><button class="mini" data-act="editStu" data-id="' + x.id + '">تعديل</button><button class="mini del" data-act="delStu" data-id="' + x.id + '">حذف</button></td></tr>';
     });
     h += "</tbody></table></div>";
@@ -294,8 +296,8 @@
     ["t1", "t2", "r2"].forEach(function (t) { delete db.marks[t][s.id]; });
     A.save(); render();
   };
-  var CSV_COLS = ["الاسم", "الرقم القومي", "النوع", "حالة القيد", "نوع القيد", "الفصل", "رقم الجلوس", "الرقم السري", "رقم اللجنة"];
-  var CSV_KEYS = ["name", "nid", "gender", "status", "enrollType", "cls", "seat", "secret", "committee"];
+  var COLS = ["كود الطالب", "الاسم", "الرقم القومي", "النوع", "حالة القيد", "نوع القيد", "الفصل", "رقم الجلوس", "الرقم السري", "رقم اللجنة"];
+  var KEYS = ["code", "name", "nid", "gender", "status", "enrollType", "cls", "seat", "secret", "committee"];
   A.download = function (name, text, type) {
     var blob = new Blob([type ? text : "\ufeff" + text], { type: type || "text/csv;charset=utf-8" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -303,53 +305,67 @@
   };
   function csvCell(v) { v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\t]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   A.csvCell = csvCell;
-  function parseCSV(t) {
-    var rows = [], row = [], cur = "", q = false, sep = t.indexOf("\t") >= 0 && t.indexOf(",") < 0 ? "\t" : ",";
-    t = t.replace(/^\ufeff/, "");
-    for (var i = 0; i < t.length; i++) {
-      var c = t[i];
-      if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
-      else if (c === '"') q = true;
-      else if (c === sep) { row.push(cur); cur = ""; }
-      else if (c === "\n" || c === "\r") { if (c === "\r" && t[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
-      else cur += c;
-    }
-    if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
-    return rows.filter(function (r) { return r.join("").trim() !== ""; });
+  function xlsxDownload(name, wb) {
+    var buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
   }
+  function mkBook(rows, sheetName, widths) {
+    var ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths.map(function (w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheetName); wb.Workbook = { Views: [{ RTL: true }] };
+    return wb;
+  }
+  var WID = [12, 34, 18, 8, 12, 12, 8, 12, 12, 12];
   H.expStu = function () {
-    var g = A.curGrade(), rows = [CSV_COLS.join(",")];
-    A.studentsOf(g.id).forEach(function (s) { rows.push(CSV_KEYS.map(function (k) { return csvCell(s[k]); }).join(",")); });
-    A.download("students-" + g.name + ".csv", rows.join("\r\n")); 
+    if (!window.XLSX) { A.toast("مكتبة Excel لم تُحمَّل"); return; }
+    var g = A.curGrade(), rows = [COLS];
+    A.studentsOf(g.id).forEach(function (s) { rows.push(KEYS.map(function (k) { return s[k] == null ? "" : String(s[k]); })); });
+    xlsxDownload("students-" + g.name + ".xlsx", mkBook(rows, "الطلاب", WID));
   };
   H.tplStu = function () {
-    A.download("students-template.csv", CSV_COLS.join(",") + "\r\n" + ["طالب تجريبي مثال", "", "ذكر", "مستجد", "منتظم", "1/1", "", "", ""].join(","));
+    if (!window.XLSX) { A.toast("مكتبة Excel لم تُحمَّل"); return; }
+    var wb = mkBook([COLS], "الطلاب", WID);
+    var help = [["تعليمات الاستيراد"], ["كل عمود في ورقة الطلاب يمثل حقلًا مستقلًا. السطر الأول عناوين الأعمدة ولا يُغيَّر."], ["الاسم إجباري. باقي الأعمدة اختيارية."], ["النوع: ذكر أو أنثى (يُؤخذ من الرقم القومي إن تُرك فارغًا)."], ["حالة القيد: " + A.STATUSES.join(" - ")], ["نوع القيد: منتظم - منتسب - خدمات"], ["كود الطالب والرقم القومي لا يتكرران."], ["اكتب الأكواد والأرقام كنص حتى لا تُحذف الأصفار من أولها."]];
+    var w2 = XLSX.utils.aoa_to_sheet(help); w2["!cols"] = [{ wch: 80 }]; XLSX.utils.book_append_sheet(wb, w2, "تعليمات");
+    xlsxDownload("students-template.xlsx", wb);
   };
   H.impStu = function () {
-    var dlg = A.modal('<h3>استيراد الطلاب إلى ' + esc(A.curGrade().name) + '</h3><p>اختر ملف CSV (احفظ ملف Excel كـ CSV) بالأعمدة بالترتيب: ' + CSV_COLS.join(" - ") + '. السطر الأول عناوين.</p><input type="file" id="impFile" accept=".csv,.txt,text/csv"><p id="impRes" class="muted"></p>');
+    var dlg = A.modal('<h3>استيراد الطلاب إلى ' + esc(A.curGrade().name) + '</h3><p>اختر ملف Excel بصيغة <b>xlsx</b>. السطر الأول عناوين الأعمدة: ' + COLS.join(" - ") + '. يمكن ترتيب الأعمدة بأي شكل ويُتعرف عليها بالعنوان. حمّل النموذج الجاهز من زر «تحميل نموذج الاستيراد».</p><input type="file" id="impFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><p id="impRes" class="muted"></p>');
     $("#impFile", dlg).onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
+      if (!window.XLSX) { $("#impRes", dlg).textContent = "مكتبة Excel لم تُحمَّل."; return; }
+      if (!/\.xlsx$/i.test(f.name)) { $("#impRes", dlg).textContent = "الملف لازم يكون بصيغة xlsx."; return; }
       var r = new FileReader();
       r.onload = function () {
-        var rows = parseCSV(String(r.result)).slice(1), g = A.curGrade(), add = 0, skip = 0;
-        var seats = {}, nids = {};
-        db.students.forEach(function (s) { if (s.seat) seats[s.seat] = 1; if (s.nid) nids[s.nid] = 1; });
-        rows.forEach(function (c) {
-          var o = {}; CSV_KEYS.forEach(function (k, i) { o[k] = (c[i] || "").trim(); });
-          ["nid", "seat", "secret", "committee"].forEach(function (k) { o[k] = A.ar2en(o[k]); });
-          if (!o.name || (o.seat && seats[o.seat]) || (o.nid && nids[o.nid])) { skip++; return; }
-          o.gender = o.gender === "أنثى" ? "أنثى" : (A.nidInfo(o.nid) ? A.nidInfo(o.nid).gender : "ذكر");
-          o.status = ["مستجد", "باقي", "دمج"].indexOf(o.status) >= 0 ? o.status : "مستجد";
-          o.enrollType = ["منتظم", "منتسب", "خدمات"].indexOf(o.enrollType) >= 0 ? o.enrollType : "منتظم";
+        var rows;
+        try {
+          var wb = XLSX.read(new Uint8Array(r.result), { type: "array" });
+          rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" });
+        } catch (err) { $("#impRes", dlg).textContent = "تعذر قراءة الملف. تأكد أنه ملف xlsx سليم."; return; }
+        var head = (rows[0] || []).map(function (x) { return String(x).trim(); }), idx = {};
+        KEYS.forEach(function (k, i) { var j = head.indexOf(COLS[i]); if (j >= 0) idx[k] = j; });
+        if (idx.name == null) { $("#impRes", dlg).textContent = "لم يوجد عمود «الاسم» في السطر الأول."; return; }
+        var g = A.curGrade(), add = 0, skip = 0, fixed = 0, seats = {}, nids = {}, codes = {};
+        db.students.forEach(function (s) { if (s.seat) seats[s.seat] = 1; if (s.nid) nids[s.nid] = 1; if (s.code) codes[s.code] = 1; });
+        rows.slice(1).forEach(function (c) {
+          var o = {}; KEYS.forEach(function (k) { o[k] = idx[k] == null ? "" : String(c[idx[k]] == null ? "" : c[idx[k]]).trim(); });
+          if (!o.name && !o.nid && !o.code) return;
+          ["code", "nid", "seat", "secret", "committee"].forEach(function (k) { o[k] = A.ar2en(o[k]); });
+          if (!o.name || (o.seat && seats[o.seat]) || (o.nid && nids[o.nid]) || (o.code && codes[o.code])) { skip++; return; }
+          var inf = A.nidInfo(o.nid);
+          o.gender = o.gender === "أنثى" || o.gender === "ذكر" ? o.gender : (inf ? inf.gender : "ذكر");
+          if (A.STATUSES.indexOf(o.status) < 0) { if (o.status) fixed++; o.status = "مستجد"; }
+          if (["منتظم", "منتسب", "خدمات"].indexOf(o.enrollType) < 0) o.enrollType = "منتظم";
           o.id = A.uid(); o.gradeId = g.id; o.absent = false; o.religion = "مسلم";
-          var inf = A.nidInfo(o.nid); if (inf) o.birth = inf.birth;
-          if (o.seat) seats[o.seat] = 1; if (o.nid) nids[o.nid] = 1;
+          if (inf) o.birth = inf.birth;
+          if (o.seat) seats[o.seat] = 1; if (o.nid) nids[o.nid] = 1; if (o.code) codes[o.code] = 1;
           db.students.push(o); add++;
         });
-        A.save(); $("#impRes", dlg).textContent = "تمت إضافة " + add + " طالب، وتخطي " + skip + " (اسم فارغ أو رقم جلوس/قومي مكرر).";
+        A.save(); $("#impRes", dlg).textContent = "تمت إضافة " + add + " طالب. تخطي " + skip + " (اسم فارغ أو كود/رقم قومي/رقم جلوس مكرر)." + (fixed ? " " + fixed + " حالة قيد غير معتمدة اعتُبرت «مستجد»." : "");
         render();
       };
-      r.readAsText(f, "utf-8");
+      r.readAsArrayBuffer(f);
     };
   };
 
@@ -359,9 +375,10 @@
     if (!g) return '<h2 class="ptitle">الجلوس واللجان</h2>' + needGrade("اختر المرحلة الدراسية أولًا.");
     var list = A.studentsOf(g.id);
     var h = '<h2 class="ptitle">أرقام الجلوس والأرقام السرية واللجان - ' + esc(g.name) + '</h2>';
-    h += '<div class="card"><h3>1) أرقام الجلوس</h3><div class="row"><label>أول رقم جلوس<input id="seatStart" inputmode="numeric" value="' + (g.seatStart || (db.grades.indexOf(g) + 1) * 1000 + 1) + '"></label><label>الترتيب حسب<select id="seatOrder"><option value="name">الاسم أبجديًا</option><option value="cls">الفصل ثم الاسم</option></select></label><button class="primary" data-act="genSeats">توليد أرقام الجلوس</button><button data-act="clrSeats">مسح أرقام الجلوس</button></div></div>';
-    h += '<div class="card"><h3>2) الأرقام السرية</h3><div class="row"><label>عدد الخانات<input id="secLen" inputmode="numeric" value="' + db.settings.seatDigits + '"></label><button class="primary" data-act="genSecrets">توليد أرقام سرية عشوائية غير مكررة</button><button data-act="clrSecrets">مسح الأرقام السرية</button></div><p class="muted">الأرقام السرية تُولد عشوائيًا بحيث لا تتكرر في كل المدرسة.</p></div>';
-    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة</button><button data-act="autoCom">إنشاء لجان تلقائيًا بسعة موحدة</button><button class="primary" data-act="distCom">توزيع طلاب هذا الصف على اللجان</button><button data-act="clrCom">إلغاء التوزيع</button></div>';
+    h += '<p class="note">الترتيب المعتمد للطلاب: البنون أولًا ثم البنات (حسب الرقم القومي أو النوع)، وداخل كل مجموعة بالترتيب الأبجدي. الأرقام تُسلسل بهذا الترتيب من أول رقم تكتبه حتى آخر طالب في الصف (' + list.length + ' طالب).</p>';
+    h += '<div class="card"><h3>1) أرقام الجلوس</h3><div class="row"><label>رقم جلوس أول طالب<input id="seatStart" inputmode="numeric" value="' + esc(g.seatStart || "") + '" placeholder="مثال: 1"></label><button class="primary" data-act="genSeats">ترقيم الجلوس بالتسلسل</button><button data-act="clrSeats">مسح أرقام الجلوس</button></div></div>';
+    h += '<div class="card"><h3>2) الأرقام السرية</h3><div class="row"><label>الرقم السري لأول طالب<input id="secStart" inputmode="numeric" value="' + esc(g.secretStart || "") + '" placeholder="مثال: 50"></label><button class="primary" data-act="genSecrets">ترقيم سري بالتسلسل</button><button data-act="clrSecrets">مسح الأرقام السرية</button></div></div>';
+    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><div class="row"><label>رقم أول لجنة<input id="comStart" inputmode="numeric" value="' + esc(g.comStart || "") + '" placeholder="مثال: 1"></label><label>عدد الطلاب في اللجنة<input id="comCap" inputmode="numeric" value="' + esc(g.comCap || "") + '" placeholder="مثال: 20"></label><button class="primary" data-act="distCom">توزيع بالتسلسل على اللجان</button></div><p class="muted">يوزَّع طلاب الصف بترتيب أرقام الجلوس: أول مجموعة في اللجنة الأولى، ثم اللجنة التالية بالتسلسل حتى آخر طالب.</p>';
     h += '<div class="wrap"><table><thead><tr><th>رقم اللجنة</th><th>المقر</th><th>السعة</th><th>عدد طلاب هذا الصف</th><th>إجمالي الطلاب</th><th>إجراءات</th></tr></thead><tbody>';
     db.committees.forEach(function (c) {
       var mine = list.filter(function (s) { return String(s.committee) === String(c.no); }).length;
@@ -371,32 +388,21 @@
     h += "</tbody></table></div>" + (db.committees.length ? "" : '<p class="empty">لا توجد لجان بعد.</p>') + "</div>";
     return h;
   };
-  H.genSeats = function () {
-    var g = A.curGrade(), start = parseInt(A.ar2en($("#seatStart").value), 10), ord = $("#seatOrder").value;
-    if (isNaN(start) || start < 1) { A.toast("أول رقم جلوس غير صحيح"); return; }
-    var list = A.studentsOf(g.id).slice();
-    if (list.some(function (s) { return s.seat; }) && !A.confirm("سيتم استبدال أرقام الجلوس الحالية لهذا الصف. متابعة؟")) return;
-    list.sort(function (a, b) { return (ord === "cls" ? (a.cls || "").localeCompare(b.cls || "", "ar", { numeric: true }) : 0) || (a.name || "").localeCompare(b.name || "", "ar"); });
-    var used = {}; db.students.forEach(function (s) { if (s.gradeId !== g.id && s.seat) used[s.seat] = 1; });
-    var n = start; list.forEach(function (s) { while (used[String(n)]) n++; s.seat = String(n++); });
-    g.seatStart = start; A.save(); A.toast("تم توليد " + list.length + " رقم جلوس"); render();
-  };
-  H.clrSeats = function () { if (!A.confirm("مسح أرقام الجلوس لهذا الصف؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.seat = ""; }); A.save(); render(); };
-  H.genSecrets = function () {
-    var g = A.curGrade(), len = parseInt(A.ar2en($("#secLen").value), 10);
-    if (isNaN(len) || len < 3 || len > 9) { A.toast("عدد الخانات من 3 إلى 9"); return; }
+  function seqNumbers(field, inputId, label, gKey) {
+    var g = A.curGrade(), raw = A.ar2en($(inputId).value), start = parseInt(raw, 10);
+    if (!/^\d+$/.test(raw)) { A.toast("اكتب " + label + " (رقم صحيح)"); return; }
     var list = A.studentsOf(g.id);
-    if (list.some(function (s) { return s.secret; }) && !A.confirm("سيتم استبدال الأرقام السرية الحالية لهذا الصف. متابعة؟")) return;
-    var used = {}; db.students.forEach(function (s) { if (s.gradeId !== g.id && s.secret) used[s.secret] = 1; });
-    var lo = Math.pow(10, len - 1), span = 9 * lo, free = span - Object.keys(used).length;
-    if (free < list.length) { A.toast("عدد الخانات صغير لا يكفي"); return; }
-    var buf = new Uint32Array(1);
-    list.forEach(function (s) {
-      var v; do { crypto.getRandomValues(buf); v = String(lo + (buf[0] % span)); } while (used[v]);
-      used[v] = 1; s.secret = v;
-    });
-    db.settings.seatDigits = len; A.save(); A.toast("تم توليد الأرقام السرية"); render();
-  };
+    if (!list.length) { A.toast("لا يوجد طلاب في هذا الصف"); return; }
+    var used = {}; db.students.forEach(function (s) { if (s.gradeId !== g.id && s[field]) used[s[field]] = s; });
+    var last = start + list.length - 1, w = raw.length;
+    for (var n = start; n <= last; n++) if (used[String(n)]) { A.toast("الرقم " + n + " مستخدم في صف آخر (" + used[String(n)].name + "). اختر رقم بداية آخر."); return; }
+    if (list.some(function (s) { return s[field]; }) && !A.confirm("سيتم استبدال الأرقام الحالية لهذا الصف. متابعة؟")) return;
+    list.forEach(function (s, i) { var v = String(start + i); while (raw[0] === "0" && v.length < w) v = "0" + v; s[field] = v; });
+    g[gKey] = raw; A.save(); A.toast("تم الترقيم من " + start + " إلى " + last); render();
+  }
+  H.genSeats = function () { seqNumbers("seat", "#seatStart", "رقم جلوس أول طالب", "seatStart"); };
+  H.clrSeats = function () { if (!A.confirm("مسح أرقام الجلوس لهذا الصف؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.seat = ""; }); A.save(); render(); };
+  H.genSecrets = function () { seqNumbers("secret", "#secStart", "الرقم السري لأول طالب", "secretStart"); };
   H.clrSecrets = function () { if (!A.confirm("مسح الأرقام السرية لهذا الصف؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.secret = ""; }); A.save(); render(); };
   function comFields() { return [{ k: "no", label: "رقم اللجنة", req: 1, digits: 1, inputmode: "numeric" }, { k: "place", label: "المقر (مثال: فصل 1/1)" }, { k: "cap", label: "السعة", digits: 1, inputmode: "numeric" }]; }
   function comValidate(cur) {
@@ -421,26 +427,25 @@
     db.students.forEach(function (s) { if (String(s.committee) === String(c.no)) s.committee = ""; });
     db.committees = db.committees.filter(function (x) { return x !== c; }); A.save(); render();
   };
-  H.autoCom = function () {
-    A.openForm("إنشاء لجان تلقائيًا", [{ k: "count", label: "عدد اللجان", digits: 1, inputmode: "numeric" }, { k: "cap", label: "سعة اللجنة", digits: 1, inputmode: "numeric" }], { count: 4, cap: 25 }, function (o) {
-      if (db.committees.length && !A.confirm("سيتم استبدال اللجان الحالية. متابعة؟")) return;
-      db.students.forEach(function (s) { s.committee = ""; });
-      db.committees = []; for (var i = 1; i <= +o.count; i++) db.committees.push({ id: A.uid(), no: String(i), place: "", cap: +o.cap });
-      A.save(); render();
-    }, function (o) { return (+o.count >= 1 && +o.count <= 200 && +o.cap >= 1) ? "" : "أدخل عدد لجان وسعة صحيحين"; });
-  };
   H.distCom = function () {
-    var g = A.curGrade(), list = A.studentsOf(g.id).filter(function (s) { return s.seat; });
-    if (!db.committees.length) { A.toast("أضف لجانًا أولًا"); return; }
-    if (A.studentsOf(g.id).some(function (s) { return !s.seat; })) { A.toast("ولّد أرقام الجلوس أولًا. الطلاب بدون رقم جلوس لن يُوزعوا."); }
-    var load = {}; db.committees.forEach(function (c) { load[c.no] = db.students.filter(function (s) { return s.gradeId !== g.id && String(s.committee) === String(c.no); }).length; });
-    var ci = 0, left = 0;
-    list.forEach(function (s) {
-      while (ci < db.committees.length && load[db.committees[ci].no] >= db.committees[ci].cap) ci++;
-      if (ci >= db.committees.length) { s.committee = ""; left++; return; }
-      s.committee = String(db.committees[ci].no); load[db.committees[ci].no]++;
-    });
-    A.save(); A.toast(left ? "سعة اللجان لا تكفي: " + left + " طالب بدون لجنة" : "تم توزيع الطلاب"); render();
+    var g = A.curGrade(), rs = A.ar2en($("#comStart").value), rc = A.ar2en($("#comCap").value);
+    var start = parseInt(rs, 10), cap = parseInt(rc, 10);
+    if (!/^\d+$/.test(rs) || start < 1) { A.toast("اكتب رقم أول لجنة"); return; }
+    if (!/^\d+$/.test(rc) || cap < 1) { A.toast("اكتب عدد الطلاب في اللجنة"); return; }
+    var list = A.studentsOf(g.id).slice();
+    if (!list.length) { A.toast("لا يوجد طلاب في هذا الصف"); return; }
+    if (list.every(function (s) { return /^\d+$/.test(s.seat || ""); })) list.sort(function (a, b) { return +a.seat - +b.seat; });
+    var count = Math.ceil(list.length / cap), last = start + count - 1, other = {};
+    db.students.forEach(function (s) { if (s.gradeId !== g.id && s.committee) other[s.committee] = s; });
+    for (var n = start; n <= last; n++) if (other[String(n)]) { A.toast("اللجنة " + n + " فيها طلاب من صف آخر. اختر رقم بداية آخر."); return; }
+    if (list.some(function (s) { return s.committee; }) && !A.confirm("سيتم استبدال توزيع هذا الصف على اللجان. متابعة؟")) return;
+    list.forEach(function (s, i) { s.committee = String(start + Math.floor(i / cap)); });
+    for (var k = start; k <= last; k++) {
+      var c = db.committees.filter(function (x) { return String(x.no) === String(k); })[0];
+      if (!c) db.committees.push({ id: A.uid(), no: String(k), place: "", cap: cap }); else c.cap = Math.max(+c.cap || 0, cap);
+    }
+    db.committees.sort(function (a, b) { return a.no - b.no; });
+    g.comStart = rs; g.comCap = rc; A.save(); A.toast("وُزّع " + list.length + " طالب على " + count + " لجنة (" + start + " إلى " + last + ")"); render();
   };
   H.clrCom = function () { if (!A.confirm("إلغاء توزيع هذا الصف على اللجان؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.committee = ""; }); A.save(); render(); };
 
@@ -631,14 +636,26 @@
   H.restore = function () { $("#fileRestore").click(); };
 
   // ---------- settings
+  function minCard() {
+    var h = '<div class="card"><h3>النهاية الصغرى (حد النجاح) لكل مادة</h3><p class="muted">الطالب ينجح في المادة إذا حصل على هذه الدرجة أو أكثر. في المجموع السنوي تُضاعف لفصلين.</p>';
+    if (!db.grades.length) return h + '<p class="empty">اختر المرحلة من «بيانات المدرسة» أولًا.</p></div>';
+    h += '<div class="wrap"><table><thead><tr><th>الصف</th><th>المادة</th><th>النهاية العظمى</th><th>النهاية الصغرى</th></tr></thead><tbody>';
+    db.grades.forEach(function (g) {
+      A.subjectsOf(g.id).forEach(function (s, i) {
+        h += "<tr><td>" + (i ? "" : esc(g.name)) + "</td><td>" + esc(s.name) + "</td><td>" + (s.a + s.w) + '</td><td><input class="minin" data-min="' + s.id + '" inputmode="decimal" value="' + A.minOf(s) + '" style="width:80px"></td></tr>';
+      });
+    });
+    return h + "</tbody></table></div></div>";
+  }
   V.settings = function () {
     var s = db.settings;
-    var h = '<h2 class="ptitle">ضبط وتهيئة النظام</h2><div class="card"><h3>قواعد النجاح</h3><div class="grid3"><label>نسبة النجاح في المادة %<input data-set="passPct" data-n="1" value="' + s.passPct + '"></label><label>أقصى عدد مواد للرسوب فيها وله دور ثان<input data-set="maxFails" data-n="1" value="' + s.maxFails + '"></label><label class="chk"><input type="checkbox" data-set="indic"' + (s.indic ? " checked" : "") + '> عرض الأرقام بالهندية (٠١٢) في النتيجة والمطبوعات</label></div><p class="muted">القواعد الافتراضية عامة. راجع قرارات الوزارة والإدارة التعليمية لصفك وعدّلها هنا.</p></div>';
+    var h = '<h2 class="ptitle">ضبط وتهيئة النظام</h2><div class="card"><h3>قواعد النجاح</h3><div class="grid3"><label>أقصى عدد مواد للرسوب فيها وله دور ثان<input data-set="maxFails" data-n="1" value="' + s.maxFails + '"></label><label class="chk"><input type="checkbox" data-set="indic"' + (s.indic ? " checked" : "") + '> عرض الأرقام بالهندية (٠١٢) في النتيجة والمطبوعات</label></div><p class="muted">راجع قرارات الوزارة والإدارة التعليمية لصفك. النهاية الصغرى لكل مادة تُضبط في الجدول التالي.</p></div>';
+    h += minCard();
     h += '<div class="card"><h3>التقديرات (النسبة المئوية الدنيا لكل تقدير)</h3><div class="wrap"><table><thead><tr><th>التقدير</th><th>من نسبة %</th><th></th></tr></thead><tbody>';
     s.scale.forEach(function (x, i) { h += '<tr><td><input data-sc="l" data-i="' + i + '" value="' + esc(x.label) + '"></td><td><input data-sc="m" data-i="' + i + '" value="' + x.min + '"></td><td><button class="mini del" data-act="delScale" data-i="' + i + '">حذف</button></td></tr>'; });
     h += '</tbody></table></div><div class="toolbar"><button data-act="addScale">+ إضافة تقدير</button><button data-act="defScale">استعادة الافتراضي</button></div></div>';
     h += A.accountCard();
-    h += '<div class="card"><h3>بيانات تجريبية والمسح</h3><div class="toolbar"><button data-act="demo">تحميل بيانات تجريبية (طلاب وهميون)</button><button class="del" data-act="wipe">مسح كل البيانات</button></div><p class="muted">البيانات التجريبية تُضاف للصف الحالي لتجربة النظام فقط.</p></div>';
+    h += '<div class="card"><h3>مسح البيانات</h3><div class="toolbar"><button class="del" data-act="wipe">مسح كل البيانات</button></div><p class="muted">يحذف كل الطلاب والدرجات واللجان من هذا الجهاز. خذ نسخة احتياطية أولًا.</p></div>';
     return h;
   };
   H.addScale = function () { db.settings.scale.push({ min: 0, label: "تقدير جديد" }); A.save(); render(); };
@@ -649,19 +666,9 @@
     if (t !== "مسح") return;
     var b = A.blank(); Object.keys(db).forEach(function (k) { delete db[k]; }); Object.assign(db, b); A.save(true); location.hash = "#home"; render();
   };
-  H.demo = function () {
-    var g = A.curGrade(); if (!g) { A.toast("اختر المرحلة أولًا"); return; }
-    var first = ["أحمد", "محمد", "محمود", "مريم", "سلمى", "يوسف", "نور", "عمر", "هنا", "كريم", "ليلى", "علي", "ياسمين", "آدم", "فاطمة"], mid = ["حسن", "إبراهيم", "سعيد", "طارق", "خالد", "مصطفى", "عادل", "ناصر"], last = ["عبد الله", "السيد", "عثمان", "فتحي", "رمضان", "جمال"];
-    var n = 0; for (var i = 0; i < 20; i++) {
-      var nm = first[i % first.length] + " " + mid[(i * 3) % mid.length] + " " + last[(i * 5) % last.length];
-      db.students.push({ id: A.uid(), gradeId: g.id, name: nm + " (تجريبي)", nid: "", gender: i % 2 ? "أنثى" : "ذكر", status: "مستجد", enrollType: "منتظم", religion: "مسلم", cls: "1/" + (1 + i % 2), seat: "", secret: "", committee: "", absent: false }); n++;
-    }
-    A.save(); A.toast("تمت إضافة " + n + " طالب تجريبي"); render();
-  };
-
   // ---------- help
   V.help = function () {
-    return '<h2 class="ptitle">التعليمات</h2><div class="card"><ol class="steps plain"><li><b>بيانات المدرسة:</b> اكتب اسم المدرسة والإدارة، اختر المرحلة، وارفع الشعار.</li><li><b>الصفوف والمواد:</b> راجع المواد ودرجاتها (تقييمات وتحريري) لكل صف وعدّلها.</li><li><b>بيانات الطلاب:</b> أضف الطلاب أو استوردهم من ملف CSV. الرقم القومي يملأ النوع وتاريخ الميلاد تلقائيًا.</li><li><b>الجلوس واللجان:</b> ولّد أرقام الجلوس والأرقام السرية ووزّع الطلاب على اللجان.</li><li><b>رصد الدرجات:</b> اختر الصف والفصل الدراسي من الشريط العلوي، ثم التقييمات أو التحريري، واكتب الدرجات. Enter ينتقل للطالب التالي.</li><li><b>فحص الأخطاء:</b> راجع التكرار والنواقص قبل الطباعة.</li><li><b>النتيجة والإحصاء:</b> الترتيب والنجاح والرسوب والدور الثاني والمجموع السنوي.</li><li><b>المطبوعات:</b> شيت الكنترول، شهادات الدرجات، شهادات التقدير، بطاقات الجلوس، كشوف اللجان، أغلفة الأوراق، إخطارات أولياء الأمور.</li><li><b>النسخ الاحتياطي:</b> احفظ ملف نسخة بعد كل جلسة.</li></ol></div><div class="card warn"><b>تنبيه:</b> البيانات تُخزّن في هذا المتصفح فقط وبدون كلمة سر. أي شخص يفتح هذا الجهاز يرى الطلاب وأرقامهم القومية. لا تستخدم النظام على جهاز مشترك، وراجع مع إدارة المدرسة قواعد حفظ بيانات الطلاب.</div>';
+    return '<h2 class="ptitle">التعليمات</h2><div class="card"><ol class="steps plain"><li><b>بيانات المدرسة:</b> اكتب اسم المدرسة والإدارة، اختر المرحلة، وارفع الشعار.</li><li><b>الصفوف والمواد:</b> راجع المواد ودرجاتها (تقييمات وتحريري) لكل صف وعدّلها.</li><li><b>بيانات الطلاب:</b> أضف الطلاب أو استوردهم من ملف Excel بصيغة xlsx (حمّل النموذج الجاهز). الطلاب يُرتَّبون بنين ثم بنات وأبجديًا، والرقم القومي يملأ النوع وتاريخ الميلاد.</li><li><b>الجلوس واللجان:</b> اكتب رقم أول طالب للجلوس وللرقم السري ولأول لجنة، وتُرقَّم الأرقام بالتسلسل حتى آخر طالب.</li><li><b>رصد الدرجات:</b> اختر الصف والفصل الدراسي من الشريط العلوي، ثم التقييمات أو التحريري، واكتب الدرجات. Enter ينتقل للطالب التالي.</li><li><b>فحص الأخطاء:</b> راجع التكرار والنواقص قبل الطباعة.</li><li><b>النتيجة والإحصاء:</b> الترتيب والنجاح والرسوب والدور الثاني والمجموع السنوي.</li><li><b>المطبوعات:</b> شيت الكنترول، شهادات الدرجات، شهادات التقدير، بطاقات الجلوس، كشوف اللجان، أغلفة الأوراق، إخطارات أولياء الأمور.</li><li><b>النسخ الاحتياطي:</b> احفظ ملف نسخة بعد كل جلسة.</li></ol></div><div class="card warn"><b>تنبيه:</b> البيانات تُخزّن في هذا المتصفح فقط (كلمة المرور اختيارية من الإعدادات). أي شخص يفتح هذا الجهاز يرى الطلاب وأرقامهم القومية. لا تستخدم النظام على جهاز مشترك، وراجع مع إدارة المدرسة قواعد حفظ بيانات الطلاب.</div>';
   };
 
   // ---------- events
@@ -685,7 +692,13 @@
     else if (t.id === "ctxGrade") { db.ui.grade = t.value; state.sc = state.mc = ""; A.save(true); render(); }
     else if (t.id === "ctxTerm") { db.ui.term = t.value; A.save(true); render(); }
     else if (t.hasAttribute("data-abs")) { var s = A.student(t.dataset.abs); s.absent = t.checked; A.save(); render(); }
+    else if (t.hasAttribute("data-min")) {
+      var sb = db.subjects.filter(function (x) { return x.id === t.dataset.min; })[0], mv = A.num(t.value);
+      if (!sb || typeof mv !== "number" || mv < 0 || mv > sb.a + sb.w) { A.toast("النهاية الصغرى من صفر إلى " + (sb ? sb.a + sb.w : "")); t.value = sb ? A.minOf(sb) : ""; return; }
+      sb.min = mv; A.save(); A.toast("تم حفظ النهاية الصغرى");
+    }
     else if (t.hasAttribute("data-set")) {
+
       var k = t.dataset.set;
       if (t.type === "checkbox") db.settings[k] = t.checked;
       else if (t.dataset.n) { var n = parseFloat(A.ar2en(t.value)); if (isNaN(n) || n < 0 || (k === "passPct" && n > 100)) { A.toast("قيمة غير صحيحة"); render(); return; } db.settings[k] = n; }

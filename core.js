@@ -45,6 +45,7 @@ var App = window.App = {};
       subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["اللغة الأجنبية الثانية", 20, 30], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 20, 30, 0, 0]] }
   };
   App.EDU_TYPES = ["مدارس رسمية", "مدارس رسمية لغات", "مدارس رسمية متميزة لغات", "مدارس خاصة", "مدارس دولية", "تعليم فني", "مدارس تجريبية"];
+  App.STATUSES = ["مستجد", "منقول", "معيد", "منقطع"];
   App.SCALE = [{ min: 85, label: "ممتاز" }, { min: 75, label: "جيد جدًا" }, { min: 65, label: "جيد" }, { min: 50, label: "مقبول" }, { min: 0, label: "ضعيف" }];
   App.TERMS = { t1: "الفصل الدراسي الأول", t2: "الفصل الدراسي الثاني", yr: "المجموع السنوي", r2: "الدور الثاني" };
 
@@ -109,10 +110,15 @@ var App = window.App = {};
   App.studentsOf = function (gid) {
     return App.db.students.filter(function (s) { return s.gradeId === gid; }).sort(App.cmpStudent);
   };
+  App.nameKey = function (n) {
+    return String(n || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim();
+  };
+  // boys first (from the national ID, else the gender field), then girls; alphabetical inside each group
+  App.genderOf = function (s) { var i = App.nidInfo(s.nid); return i ? i.gender : (s.gender === "أنثى" ? "أنثى" : "ذكر"); };
   App.cmpStudent = function (a, b) {
-    var sa = parseInt(a.seat, 10), sb = parseInt(b.seat, 10);
-    if (isNaN(sa) && isNaN(sb)) return (a.name || "").localeCompare(b.name || "", "ar");
-    if (isNaN(sa)) return 1; if (isNaN(sb)) return -1; return sa - sb;
+    var ga = App.genderOf(a) === "ذكر" ? 0 : 1, gb = App.genderOf(b) === "ذكر" ? 0 : 1;
+    if (ga !== gb) return ga - gb;
+    return App.nameKey(a.name).localeCompare(App.nameKey(b.name), "ar") || String(a.code || "").localeCompare(String(b.code || ""), "en", { numeric: true });
   };
   App.student = function (id) { return App.db.students.filter(function (s) { return s.id === id; })[0]; };
 
@@ -128,10 +134,11 @@ var App = window.App = {};
     else db.students.forEach(function (s) { if (!App.grade(s.gradeId)) s.gradeId = db.grades[0].id; });
     db.ui.grade = db.grades[0].id;
   };
+  App.minOf = function (s) { return (s.min != null && !isNaN(s.min)) ? +s.min : Math.ceil((s.a + s.w) * (App.db.settings.passPct || 50) / 100); };
   App.addDefaultSubjects = function (gid, stage) {
     var st = App.STAGES[stage || App.db.settings.stage]; if (!st) return;
     st.subs.forEach(function (x) {
-      App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
+      App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], min: Math.ceil((x[1] + x[2]) * (App.db.settings.passPct || 50) / 100), inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
     });
   };
 
@@ -153,8 +160,8 @@ var App = window.App = {};
   App.gradeLabel = gradeLabel;
 
   App.calc = function (st, term) {
-    var db = App.db, subs = App.subjectsOf(st.gradeId), pp = db.settings.passPct / 100;
-    if (term === "r2") return calcR2(st, subs, pp);
+    var db = App.db, subs = App.subjectsOf(st.gradeId);
+    if (term === "r2") return calcR2(st, subs);
     var terms = term === "yr" ? ["t1", "t2"] : [term];
     var rows = [], total = 0, max = 0, missing = 0, fails = [];
     subs.forEach(function (s) {
@@ -165,7 +172,7 @@ var App = window.App = {};
         if (s.w > 0) { if (m.w == null) missing++; else { w = (w || 0) + sv(m.w); any = true; if (m.w === "غ") abs = true; } }
       });
       var smax = (s.a + s.w) * terms.length, t = any ? (a || 0) + (w || 0) : null;
-      var pass = t == null ? null : t + 1e-9 >= smax * pp;
+      var pass = t == null ? null : t + 1e-9 >= App.minOf(s) * terms.length;
       rows.push({ sub: s, a: a, w: w, t: t, max: smax, pass: pass, abs: abs });
       if (s.inTotal) { total += t || 0; max += smax; }
       if (s.mustPass && pass === false) fails.push(s);
@@ -177,7 +184,7 @@ var App = window.App = {};
     else res = !fails.length ? "ناجح" : (fails.length <= db.settings.maxFails ? "دور ثان" : "راسب");
     return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing };
   };
-  function calcR2(st, subs, pp) {
+  function calcR2(st, subs) {
     var yr = App.calc(st, "yr");
     if (yr.result !== "دور ثان") return { rows: [], total: 0, max: 0, pct: 0, grade: "", fails: [], missing: 0, result: "—", complete: true, na: true };
     var rows = [], missing = 0, fails = [];
@@ -185,7 +192,7 @@ var App = window.App = {};
       var m = mk("r2", st.id, s.id), smax = s.a + s.w, t = null;
       if (m.w != null || m.a != null) t = sv(m.a || 0) + sv(m.w || 0);
       else missing++;
-      var pass = t == null ? null : t + 1e-9 >= smax * pp;
+      var pass = t == null ? null : t + 1e-9 >= App.minOf(s);
       rows.push({ sub: s, a: m.a == null ? null : m.a, w: m.w == null ? null : m.w, t: t, max: smax, pass: pass });
       if (pass === false) fails.push(s);
     });
@@ -260,14 +267,15 @@ var App = window.App = {};
 
   // ---- data checks
   App.checks = function () {
-    var db = App.db, out = [], seats = {}, secrets = {}, nids = {};
+    var db = App.db, out = [], seats = {}, secrets = {}, nids = {}, codes = {};
     function add(cat, st, msg) { out.push({ cat: cat, id: st ? st.id : "", name: st ? st.name : "", msg: msg }); }
     db.students.forEach(function (s) {
       if (s.seat) (seats[s.seat] = seats[s.seat] || []).push(s);
       if (s.secret) (secrets[s.secret] = secrets[s.secret] || []).push(s);
       if (s.nid) (nids[s.nid] = nids[s.nid] || []).push(s);
+      if (s.code) (codes[s.code] = codes[s.code] || []).push(s);
     });
-    [[seats, "تكرار", "رقم الجلوس مكرر "], [secrets, "تكرار", "الرقم السري مكرر "], [nids, "تكرار", "الرقم القومي مكرر "]].forEach(function (p) {
+    [[seats, "تكرار", "رقم الجلوس مكرر "], [secrets, "تكرار", "الرقم السري مكرر "], [nids, "تكرار", "الرقم القومي مكرر "], [codes, "تكرار", "كود الطالب مكرر "]].forEach(function (p) {
       Object.keys(p[0]).forEach(function (k) { if (p[0][k].length > 1) p[0][k].forEach(function (s) { add(p[1], s, p[2] + "(" + k + ")"); }); });
     });
     db.students.forEach(function (s) {
@@ -276,6 +284,8 @@ var App = window.App = {};
       if (!s.nid) add("ناقص", s, "الرقم القومي ناقص");
       else if (!App.nidInfo(s.nid)) add("خطأ", s, "الرقم القومي غير صحيح");
       else { var inf = App.nidInfo(s.nid); if (inf.gender !== s.gender) add("خطأ", s, "النوع لا يطابق الرقم القومي"); }
+      if (!s.code) add("ناقص", s, "كود الطالب ناقص");
+      if (App.STATUSES.indexOf(s.status) < 0) add("خطأ", s, "حالة القيد غير معتمدة");
       if (!s.cls) add("ناقص", s, "الفصل غير محدد");
       if (!s.seat) add("ناقص", s, "رقم الجلوس غير محدد");
       if (!s.secret) add("ناقص", s, "الرقم السري غير محدد");

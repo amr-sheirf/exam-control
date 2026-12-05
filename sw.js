@@ -1,5 +1,5 @@
-var C="exam-control-v3";
-var F=["./","index.html","style.css","core.js","views.js","print.js","auth.js","icon.svg","manifest.webmanifest"];
+var C="exam-control-v4";
+var F=["./","index.html","style.css","core.js","views.js","print.js","auth.js","vendor/xlsx.mini.min.js","icon.svg","manifest.webmanifest"];
 self.addEventListener("install",function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll(F)}));self.skipWaiting()});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n!==C}).map(function(n){return caches.delete(n)}))}));self.clients.claim()});
 self.addEventListener("fetch",function(e){e.respondWith(fetch(e.request).then(function(r){var c=r.clone();caches.open(C).then(function(x){x.put(e.request,c)});return r}).catch(function(){return caches.match(e.request)}))});
