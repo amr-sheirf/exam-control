@@ -75,7 +75,7 @@
     $("#ctxTerm").innerHTML = opt(Object.keys(A.TERMS).map(function (k) { return { v: k, l: A.TERMS[k] }; }), db.ui.term);
     $("#ctxGrade").disabled = !db.grades.length;
     $("#ctxSchool").textContent = db.settings.school || "كنترول المدرسة";
-    var nm = db.subjects.filter(function (s) { return !A.minSet(s); }).length, mb = $("#minBanner");
+    var nm = db.subjects.filter(function (s) { return s.inTotal && !A.minSet(s); }).length, mb = $("#minBanner");
     if (mb) { mb.hidden = !(nm && r !== "menu"); mb.innerHTML = nm ? '<b>تنبيه:</b> ' + nm + ' مادة بدون نهاية صغرى. يُستخدم مؤقتًا حد نجاح افتراضي ' + (db.settings.passPct || 50) + '% وهو ليس قاعدة رسمية، فالنتائج غير معتمدة حتى تضبط النهاية الصغرى لكل مادة. <a href="#settings" class="mini">ضبطها من الإعدادات</a>' : ""; }
     var dirty = db.ui.dirty > 0 && (Date.now() - db.ui.lastBackup > 36e5 * 12 || !db.ui.lastBackup);
     $("#bkBanner").hidden = !(dirty && db.students.length);
@@ -201,6 +201,7 @@
     h += '</tbody><tfoot><tr><td colspan="2">المجموع الكلي (المواد التي تدخل في المجموع)</td><td>' + tA + "</td><td>" + tW + "</td><td>" + (tA + tW) + '</td><td colspan="4"></td></tr></tfoot></table></div>';
     if (!subs.length) h += '<p class="empty">لا توجد مواد لهذا الصف.</p>';
     h += '<p class="note">الصفوف: ' + db.grades.map(function (x) { return esc(x.name); }).join(" - ") + ". النهاية الصغرى لكل مادة تُضبط هنا أو من صفحة الإعدادات، والتقديرات من الإعدادات.</p>";
+    h += '<p class="note">المواد التي لا تدخل في المجموع (الدين، تكنولوجيا المعلومات، التربية البدنية، التربية الفنية، التوكاتسو، المجالات، الموسيقى) تُرصد وتظهر بدرجاتها وتقديرها في قسم منفصل بالنتيجة والشهادات وشيت الكنترول، ولا تُضاف إلى المجموع ولا إلى النسبة. الدين نهايته الصغرى 70، وبقية المواد تُسجل بلا حد نجاح. النهاية العظمى لكل مادة 100.</p>';
     return h;
   };
   function subFields() {
@@ -580,9 +581,10 @@
     h += '<div class="bar"><input id="mq" type="search" placeholder="بحث بالاسم أو رقم الجلوس..." value="' + esc(state.mq) + '"><select id="mc">' + opt(classesOf(g.id), state.mc, "كل الفصول") + '</select><span class="count">' + list.length + ' طالب. اكتب "غ" للغائب في المادة. الفاصلة العشرية مقبولة.</span></div>';
     if (isR2) h += '<p class="note">الدور الثاني: يظهر فقط طلاب الدور الثاني، وتُرصد درجتهم في المواد التي رسبوا فيها فقط (الدرجة الكلية للمادة).</p>';
     h += '<div class="wrap tall"><table class="marks" id="mtbl" data-term="' + term + '" data-mode="' + mode + '"><thead><tr><th rowspan="2">م</th><th rowspan="2">الاسم</th><th rowspan="2">الجلوس</th><th rowspan="2">الفصل</th><th rowspan="2">غياب ف1</th><th rowspan="2">غياب ف2</th><th rowspan="2">الحضور</th>';
-    subs.forEach(function (s) { h += '<th>' + esc(s.name) + "</th>"; });
     if (!isR2) h += '<th rowspan="2">المجموع</th><th rowspan="2">%</th><th rowspan="2">التقدير</th>';
-    h += '<th rowspan="2">النتيجة</th></tr><tr>';
+    h += '<th rowspan="2">النتيجة</th>';
+    subs.forEach(function (s) { h += '<th>' + esc(s.name) + "</th>"; });
+    h += "</tr><tr>";
     subs.forEach(function (s) { h += '<th class="mx">' + (isR2 ? s.a + s.w : (mode === "a" ? s.a : s.w)) + "</th>"; });
     h += "</tr></thead><tbody>";
     list.forEach(function (st, i) { h += markRow(st, subs, i, term, mode); });
@@ -597,6 +599,8 @@
     var h = '<tr data-sid="' + st.id + '"><td>' + (i + 1) + "</td><td>" + esc(st.name) + "</td><td>" + esc(st.seat) + "</td><td>" + esc(st.cls) + "</td>" +
       '<td class="ab"><input class="abi" data-ab="1" inputmode="numeric" value="' + (st.abs1 == null ? "" : esc(st.abs1)) + '"></td><td class="ab"><input class="abi" data-ab="2" inputmode="numeric" value="' + (st.abs2 == null ? "" : esc(st.abs2)) + '"></td>' +
       '<td class="attc' + (at.fail ? " bad" : (at.recorded ? "" : " na")) + '">' + (!at.recorded ? "—" : A.d(at.pct) + "%") + "</td>";
+    if (!isR2) h += '<td class="tot">' + c.total + '</td><td class="pct">' + c.pct + '</td><td class="gr">' + esc(c.grade) + "</td>";
+    h += '<td class="res ' + resClass(c.result) + '">' + esc(c.result) + "</td>";
     var yr = isR2 ? A.calc(st, "yr") : null, yrFail = {};
     if (yr) yr.fails.forEach(function (s) { yrFail[s.id] = 1; });
     subs.forEach(function (s) {
@@ -605,8 +609,7 @@
       var dis = max <= 0 || (isR2 && !yrFail[s.id]);
       h += '<td class="' + (dis ? "dis" : "") + '"><input class="mi" data-sub="' + s.id + '" data-max="' + max + '" value="' + (v == null ? "" : esc(v)) + '"' + (dis ? " disabled" : "") + ' inputmode="decimal"></td>';
     });
-    if (!isR2) h += '<td class="tot">' + c.total + '</td><td class="pct">' + c.pct + '</td><td class="gr">' + esc(c.grade) + "</td>";
-    h += '<td class="res ' + resClass(c.result) + '">' + esc(c.result) + "</td></tr>";
+    h += "</tr>";
     return h;
   }
   function resClass(r) { return r === "ناجح" ? "ok" : (r === "راسب" || r === "برنامج علاجي") ? "bad" : r === "دور ثان" ? "mid" : ""; }
@@ -681,10 +684,11 @@
     h += '<div class="card"><div class="toolbar"><h3 style="margin:0">إحصاء ' + (term === "t1" ? "الفصل الدراسي الأول" : A.TERMS[term]) + '</h3><label>الفصل <select id="rs">' + opt(classesOf(g.id), scls, "كل الفصول") + '</select></label><a class="btn" href="#print">طباعة الإحصاء</a></div>';
     h += '<div class="wrap">' + A.statHtml(g, term, scls) + '</div>';
     h += '<p class="note">حاضرون = المقيّدون ناقص من غاب في كل المواد («غ» في الرصد). الغياب في مادة أو مادتين لا يخرج الطالب من الحاضرين، ويُحسب بلا درجة في تلك المادة. له برنامج علاجي = من نسبته أقل من 50%. النسبة = ناجحون ÷ حاضرون.</p>';
-    h += '<p class="muted">غير مستوفٍ للحضور: ' + A.d(cnt["غير مستوفٍ للحضور"] || 0) + ' — غير مكتمل: ' + A.d(cnt["غير مكتمل"] || 0) + ' — متوسط النسبة المئوية: ' + A.d(avg) + '%</p></div>';
+    h += '<p class="muted">ناجح: ' + A.d(cnt["ناجح"] || 0) + ' — دور ثانٍ: ' + A.d(cnt["دور ثان"] || 0) + ' — برنامج علاجي: ' + A.d(cnt["برنامج علاجي"] || 0) + ' — راسب: ' + A.d(cnt["راسب"] || 0) + ' — غير مستوفٍ للحضور: ' + A.d(cnt["غير مستوفٍ للحضور"] || 0) + ' — غير مكتمل: ' + A.d(cnt["غير مكتمل"] || 0) + ' — متوسط النسبة المئوية: ' + A.d(avg) + '%</p>';
+    h += '<p class="note"><b>قواعد قرار 151/2026:</b> النجاح في المادة يحتاج 30% على الأقل من نهاية المادة في الفصل الثاني، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. المادة دون المستوى لها دور ثانٍ، ولو بقي الطالب دون المستوى يعيد السنة. من قلّ حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.</p></div>';
     if (term !== "r2" && subs.length) {
       h += '<div class="card"><h3>إحصاء المواد</h3><div class="wrap"><table><thead><tr><th>المادة</th><th>المتوسط</th><th>الأعلى</th><th>الأدنى</th><th>نسبة النجاح</th><th>عدد الراسبين</th></tr></thead><tbody>';
-      subs.forEach(function (s) {
+      subs.filter(function (s) { return s.inTotal; }).forEach(function (s) {
         var vals = [], p = 0;
         rows.forEach(function (x) { var r = x.c.rows.filter(function (y) { return y.sub.id === s.id; })[0]; if (r && r.t != null) { vals.push(r.t); if (r.pass) p++; } });
         h += "<tr><td>" + esc(s.name) + "</td><td>" + A.d(vals.length ? A.r1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) : "-") + "</td><td>" + A.d(vals.length ? Math.max.apply(null, vals) : "-") + "</td><td>" + A.d(vals.length ? Math.min.apply(null, vals) : "-") + "</td><td>" + A.d(vals.length ? A.r1(p / vals.length * 100) + "%" : "-") + "</td><td>" + A.d(vals.length - p) + "</td></tr>";
@@ -694,38 +698,59 @@
     h += '<div class="wrap"><table class="wide"><thead><tr><th>الترتيب</th><th>الاسم</th><th>الجلوس</th>' + (term === "r2" ? "" : "<th>المجموع</th><th>النسبة</th><th>التقدير</th>") + "<th>الحضور</th><th>النتيجة</th><th>ملاحظات</th></tr></thead><tbody>";
     var order = rows.slice().sort(function (a, b) { return (ranks[a.s.id] || 9999) - (ranks[b.s.id] || 9999) || A.cmpStudent(a.s, b.s); });
     order.forEach(function (x) {
-      var note = x.c.fails.length ? "رسوب في: " + x.c.fails.map(function (s) { return s.name; }).join("، ") : (x.c.missing ? "درجات ناقصة" : (x.c.result === "ناجح" && x.c.pct >= 95 ? "متفوق" : ""));
+      var note = x.c.fails.length ? "دون المستوى في: " + x.c.fails.map(function (s) { return s.name; }).join("، ") : (x.c.missing ? "درجات ناقصة" : (x.c.result === "ناجح" && x.c.pct >= 95 ? "متفوق" : ""));
       var atx = x.c.att || A.att(x.s);
       if (atx.fail) note = (note ? note + " - " : "") + "غير مستوفٍ للحضور: " + A.d(atx.pct) + "% أقل من " + A.d(atx.min) + "%";
       h += "<tr><td>" + A.d(ranks[x.s.id] || "-") + "</td><td>" + esc(x.s.name) + "</td><td>" + A.d(x.s.seat) + "</td>" + (term === "r2" ? "" : "<td>" + A.d(x.c.total) + " / " + A.d(x.c.max) + "</td><td>" + A.d(x.c.pct) + "%</td><td>" + esc(x.c.grade) + (A.gradeAct(x.c.pct) ? '<small class="gact">' + esc(A.gradeAct(x.c.pct)) + "</small>" : "") + "</td>") + '<td class="attc' + (atx.fail ? " bad" : (atx.recorded ? "" : " na")) + '">' + (!atx.recorded ? "—" : A.d(atx.pct) + "%") + '</td><td class="' + resClass(x.c.result) + '">' + esc(x.c.result) + "</td><td>" + esc(note) + "</td></tr>";
     });
     h += "</tbody></table></div>";
+    var outside = subs.filter(function (s) { return !s.inTotal; });
+    if (outside.length && rows.length) {
+      h += '<div class="card"><h3>مواد خارج المجموع</h3>';
+      h += '<p class="note">هذه المواد تُرصد وتظهر بدرجاتها وتقديرها، ولا تُضاف إلى المجموع ولا إلى النسبة. ' + (outside.some(function (s) { return A.minSet(s); }) ? "التربية الدينية نهايتها الصغرى 70. " : "") + "بقية المواد تُسجل بلا حد نجاح.</p>";
+      h += '<div class="wrap"><table class="outt"><thead><tr><th>الاسم</th><th>الجلوس</th>' + outside.map(function (s) { return "<th>" + esc(s.name) + "</th>"; }).join("") + "</tr></thead><tbody>";
+      order.forEach(function (x) {
+        h += "<tr><td>" + esc(x.s.name) + "</td><td>" + A.d(x.s.seat) + "</td>";
+        outside.forEach(function (s) {
+          var r = x.c.rows.filter(function (y) { return y.sub.id === s.id; })[0];
+          var txt = !r || r.t == null ? "—" : A.d(r.t);
+          var lbl = !r || r.t == null ? "" : (r.status ? r.status : A.gradeLabel(r.max ? r.t / r.max * 100 : 0));
+          h += "<td>" + txt + (lbl ? '<small class="gact' + (r.pass === false ? " neg" : "") + '">' + esc(lbl) + "</small>" : "") + "</td>";
+        });
+        h += "</tr>";
+      });
+      h += "</tbody></table></div></div>";
+    }
     if (!rows.length) h += '<p class="empty">لا توجد بيانات.</p>';
     return h;
   };
   H.expRes = function () {
     var g = A.curGrade(), term = db.ui.term, subs = A.subjectsOf(g.id), s = db.settings;
+    var acad = subs.filter(function (x) { return x.inTotal; }), out = subs.filter(function (x) { return !x.inTotal; });
     var title = "نتيجة " + g.name + " - " + A.TERMS[term] + " - العام " + (s.year || "");
-    var head = ["م", "كود الطالب", "الاسم", "رقم الجلوس", "الفصل"].concat(subs.map(function (x) { return x.name; }))
-      .concat(["المجموع", "النهاية العظمى", "النسبة %", "التقدير", "غياب ف1", "غياب ف2", "نسبة الحضور %", "النتيجة", "ملاحظات"]);
-    var widths = [5, 13, 30, 11, 8].concat(subs.map(function () { return 11; })).concat([10, 12, 10, 11, 9, 9, 15, 30, 34]);
+    var head = ["م", "كود الطالب", "الاسم", "رقم الجلوس", "الفصل"].concat(acad.map(function (x) { return x.name; }))
+      .concat(["المجموع", "النهاية العظمى", "النسبة %", "التقدير", "غياب ف1", "غياب ف2", "نسبة الحضور %", "النتيجة", "ملاحظات"])
+      .concat(out.map(function (x) { return "خارج المجموع: " + x.name; }));
+    var widths = [5, 13, 30, 11, 8].concat(acad.map(function () { return 11; })).concat([10, 12, 10, 11, 9, 9, 15, 30, 34]).concat(out.map(function () { return 14; }));
     var rows = [[{ v: title, s: "title" }], head.map(function (x) { return { v: x, s: "h" }; })];
     var ranks = term === "r2" ? {} : A.ranks(g.id, term), i = 0;
     var order = A.studentsOf(g.id).slice().sort(function (a, b) { return (ranks[a.id] || 9999) - (ranks[b.id] || 9999) || A.cmpStudent(a, b); });
     order.forEach(function (st) {
       var c = A.calc(st, term); if (c.na) return;
-      var at = c.att || A.att(st);
-      var note = c.fails.length ? "رسوب: " + c.fails.map(function (x) { return x.name; }).join("، ") : (c.missing ? "درجات ناقصة" : (c.result === "ناجح" && c.pct >= 95 ? "متفوق" : ""));
+      var at = c.att || A.att(st), byId = {};
+      c.rows.forEach(function (rr) { byId[rr.sub.id] = rr; });
+      var note = c.fails.length ? "دون المستوى: " + c.fails.map(function (x) { return x.name; }).join("، ") : (c.missing ? "درجات ناقصة" : (c.result === "ناجح" && c.pct >= 95 ? "متفوق" : ""));
       if (at.fail) note = (note ? note + " - " : "") + "حضور أقل من " + A.d(at.min) + "%";
       if (!at.recorded) note = (note ? note + " - " : "") + "غياب غير مسجل";
       i++;
       var r = [{ v: i, s: "n" }, { v: st.code || "", s: "t" }, { v: st.name, s: "tx" }, { v: st.seat || "", s: "t" }, { v: st.cls || "", s: "t" }];
-      c.rows.forEach(function (rr) { r.push(rr.t == null ? { v: "", s: "n" } : { v: rr.t, s: "n" }); });
+      acad.forEach(function (x) { var rr = byId[x.id]; r.push(rr && rr.t != null ? { v: rr.t, s: "n" } : { v: "", s: "n" }); });
       r.push({ v: c.total, s: "n" }, { v: c.max, s: "n" }, { v: c.pct, s: "pc" }, { v: c.grade || "", s: "t" });
       r.push(st.abs1 == null || st.abs1 === "" ? { v: "", s: "n" } : { v: +st.abs1, s: "n" });
       r.push(st.abs2 == null || st.abs2 === "" ? { v: "", s: "n" } : { v: +st.abs2, s: "n" });
       r.push(at.recorded && at.pct != null ? { v: at.pct, s: "pc" } : { v: "—", s: "n" });
       r.push({ v: c.result, s: "b" }, { v: note, s: "tx" });
+      out.forEach(function (x) { var rr = byId[x.id]; r.push(rr && rr.t != null ? { v: rr.t, s: "n" } : { v: "", s: "n" }); });
       rows.push(r);
     });
     A.xlsxDownload("results-" + g.name + "-" + term + ".xlsx", {
@@ -792,11 +817,11 @@
 
   // ---------- settings
   function minCard() {
-    var h = '<div class="card"><h3>النهاية الصغرى (حد النجاح) لكل مادة</h3><p class="muted">النظام لا يفترض قاعدة رسمية: اكتب النهاية الصغرى لكل مادة حسب قرارات الوزارة. المادة غير المضبوطة تُحسب مؤقتًا بنسبة ' + (db.settings.passPct || 50) + '% افتراضيًا وتظهر تنبيهًا. الطالب ينجح في المادة إذا حصل على هذه الدرجة أو أكثر. في المجموع السنوي تُضاعف لفصلين.</p>';
+    var h = '<div class="card"><h3>النهاية الصغرى (حد النجاح) لكل مادة</h3><p class="muted">النظام لا يفترض قاعدة رسمية: اكتب النهاية الصغرى لكل مادة حسب قرارات الوزارة. المادة غير المضبوطة تُحسب مؤقتًا بنسبة ' + (db.settings.passPct || 50) + '% افتراضيًا وتظهر تنبيهًا. الطالب ينجح في المادة إذا حصل على هذه الدرجة أو أكثر، ودرجة المادة السنوية = متوسط الفصلين من 100. المواد خارج المجموع لا تحتاج نهاية صغرى إلا إذا أردت متابعتها (الدين 70).</p>';
     if (!db.grades.length) return h + '<p class="empty">اختر المرحلة من «بيانات المدرسة» أولًا.</p></div>';
     h += '<div class="wrap"><table><thead><tr><th>الصف</th><th>المادة</th><th>النهاية العظمى</th><th>النهاية الصغرى</th></tr></thead><tbody>';
     db.grades.forEach(function (g) {
-      A.subjectsOf(g.id).forEach(function (s, i) {
+      A.subjectsOf(g.id).filter(function (s) { return s.inTotal || A.minSet(s); }).forEach(function (s, i) {
         h += '<tr' + (A.minSet(s) ? "" : ' class="nomin"') + "><td>" + (i ? "" : esc(g.name)) + "</td><td>" + esc(s.name) + "</td><td>" + (s.a + s.w) + '</td><td><input class="minin" data-min="' + s.id + '" inputmode="decimal" value="' + (A.minSet(s) ? s.min : "") + '" placeholder="غير مضبوطة" style="width:110px"></td></tr>';
       });
     });
@@ -804,7 +829,7 @@
   }
   V.settings = function () {
     var s = db.settings;
-    var h = '<h2 class="ptitle">ضبط وتهيئة النظام</h2><div class="card"><h3>قواعد النجاح والحضور</h3><div class="grid3"><label>أقصى عدد مواد للرسوب فيها وله دور ثان<input data-set="maxFails" data-n="1" value="' + s.maxFails + '"></label><label>أيام الدراسة في الفصل الأول<input data-set="days1" data-n="1" value="' + (s.days1 || 0) + '"></label><label>أيام الدراسة في الفصل الثاني<input data-set="days2" data-n="1" value="' + (s.days2 || 0) + '"></label><label>الحد الأدنى للحضور %<input data-set="attMin" data-n="1" value="' + (s.attMin == null ? 70 : s.attMin) + '"></label><label class="chk"><input type="checkbox" data-set="indic"' + (s.indic ? " checked" : "") + '> عرض الأرقام بالهندية (٠١٢) في النتيجة والمطبوعات</label></div><p class="muted">الحضور = (أيام الدراسة في الفصلين − أيام الغياب) ÷ أيام الدراسة. الطالب الذي يقل حضوره عن الحد الأدنى لا يُعدّ ناجحًا حتى لو درجاته ناجحة، ويظهر ذلك منفصلًا عن الرسوب في الدرجات. راجع قرارات الوزارة والإدارة التعليمية لصفك. النهاية الصغرى لكل مادة تُضبط في الجدول التالي.</p></div>';
+    var h = '<h2 class="ptitle">ضبط وتهيئة النظام</h2><div class="card"><h3>قواعد النجاح والحضور</h3><div class="grid3"><label>أيام الدراسة في الفصل الأول<input data-set="days1" data-n="1" value="' + (s.days1 || 0) + '"></label><label>أيام الدراسة في الفصل الثاني<input data-set="days2" data-n="1" value="' + (s.days2 || 0) + '"></label><label>الحد الأدنى للحضور %<input data-set="attMin" data-n="1" value="' + (s.attMin == null ? 70 : s.attMin) + '"></label><label class="chk"><input type="checkbox" data-set="indic"' + (s.indic ? " checked" : "") + '> عرض الأرقام بالهندية (٠١٢) في النتيجة والمطبوعات</label></div><p class="muted">قرار 151/2026: النجاح في المادة يحتاج 30% على الأقل من نهاية المادة في الفصل الثاني، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. أي مادة دون المستوى (أقل من نهايتها الصغرى) لها دور ثانٍ، ولو بقيت دون المستوى يعيد الطالب السنة. الحضور = (أيام الدراسة في الفصلين − أيام الغياب) ÷ أيام الدراسة. الطالب الذي يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة، ويظهر ذلك منفصلًا عن الرسوب في الدرجات. المواد خارج المجموع (الدين، تكنولوجيا المعلومات، التربية البدنية، الفنية، التوكاتسو، المجالات، الموسيقى) تُرصد وتظهر ولا تُضاف إلى المجموع أو النسبة، والدين نهايته الصغرى 70. راجع قرارات الوزارة والإدارة التعليمية لصفك. النهاية الصغرى لكل مادة تُضبط في الجدول التالي.</p></div>';
     h += minCard();
     h += '<div class="card"><h3>التقديرات والإجراء المقترح لكل تقدير</h3><div class="wrap"><table><thead><tr><th>التقدير</th><th>من نسبة %</th><th>الإجراء المقترح</th><th></th></tr></thead><tbody>';
     s.scale.forEach(function (x, i) { h += '<tr><td><input data-sc="l" data-i="' + i + '" value="' + esc(x.label) + '"></td><td><input data-sc="m" data-i="' + i + '" value="' + x.min + '" style="width:90px"></td><td><input data-sc="a" data-i="' + i + '" value="' + esc(x.act || "") + '" placeholder="مثال: أنشطة إثرائية" style="width:100%"></td><td><button class="mini del" data-act="delScale" data-i="' + i + '">حذف</button></td></tr>'; });

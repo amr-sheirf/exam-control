@@ -37,7 +37,8 @@
 
   var B = {};
   B.control = function (g) {
-    var term = db.ui.term, subs = A.subjectsOf(g.id), list = A.studentsOf(g.id), ranks = term === "r2" ? {} : A.ranks(g.id, term), pages = chunk(list, 18), h = "";
+    var term = db.ui.term, allSubs = A.subjectsOf(g.id), subs = allSubs.filter(function (s) { return s.inTotal; }), outs = allSubs.filter(function (s) { return !s.inTotal; });
+    var list = A.studentsOf(g.id), ranks = term === "r2" ? {} : A.ranks(g.id, term), pages = chunk(list, 18), h = "";
     if (!list.length) return "<p>لا يوجد طلاب.</p>";
     pages.forEach(function (pg, pi) {
       h += '<section class="pg">' + hdr("شيت الكنترول", termTitle(g)) + '<table class="pt dense"><thead><tr><th rowspan="2" style="width:22px">م</th><th rowspan="2">الاسم</th><th rowspan="2" style="width:38px">الجلوس</th>';
@@ -57,7 +58,22 @@
         if (term !== "r2") h += "<td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "</td><td>" + esc(c.grade) + (A.gradeAct(c.pct) ? '<small class="gact">' + esc(A.gradeAct(c.pct)) + "</small>" : "") + "</td><td>" + A.d(ranks[st.id] || "") + "</td>";
         h += "<td>" + esc(c.na ? "" : c.result) + "</td></tr>";
       });
-      h += "</tbody></table>" + sigs() + "</section>";
+      h += "</tbody></table>";
+      if (outs.length) {
+        h += '<table class="pt dense outt"><thead><tr><th style="width:22px">م</th><th>الاسم</th><th style="width:38px">الجلوس</th>' +
+          outs.map(function (s) { return "<th>" + esc(s.name) + " <small>(" + A.d(s.a + s.w) + ")</small></th>"; }).join("") + "</tr></thead><tbody>";
+        pg.forEach(function (st, i) {
+          var c = A.calc(st, term), byId = {}; c.rows.forEach(function (r) { byId[r.sub.id] = r; });
+          h += "<tr><td>" + A.d(pi * 18 + i + 1) + "</td><td class='nm'>" + esc(st.name) + "</td><td>" + A.d(esc(st.seat)) + "</td>";
+          outs.forEach(function (s) {
+            var r = byId[s.id], lbl = !r || r.t == null ? "" : (r.status || A.gradeLabel(r.max ? r.t / r.max * 100 : 0));
+            h += "<td>" + (r && r.t != null ? A.d(r.t) : "") + (lbl ? " <small>" + esc(lbl) + "</small>" : "") + "</td>";
+          });
+          h += "</tr>";
+        });
+        h += "</tbody></table>";
+      }
+      h += '<div class="pdecree">النجاح في المادة: 30% على الأقل من نهاية المادة في الفصل الثاني، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. المادة دون المستوى لها دور ثانٍ، ولو بقي الطالب دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026). التربية الدينية لا تدخل في المجموع الكلي.</div>' + sigs() + "</section>";
     });
     return h;
   };
@@ -72,7 +88,7 @@
     return h + '</div><div class="cx-rule"></div>';
   }
   function certOne(g, st, term) {
-    var c = A.calc(st, term), s = db.settings, times = term === "yr" ? 2 : 1;
+    var c = A.calc(st, term), s = db.settings;
     var h = '<section class="pg certx"><div class="cx-inner">' +
       '<span class="cnr c1"></span><span class="cnr c2"></span><span class="cnr c3"></span><span class="cnr c4"></span>' +
       certHead(term) +
@@ -82,28 +98,37 @@
       '<table class="cx-info"><tr><th>اسم الطالب</th><td>' + esc(st.name) + '</td><th>رقم الجلوس</th><td>' + A.d(esc(st.seat)) + "</td></tr>" +
       "<tr><th>الفصل</th><td>" + A.d(esc(st.cls)) + "</td><th>الرقم السري</th><td>" + A.d(esc(st.secret)) + "</td></tr></table>" +
       (function () { var at = c.att || A.att(st); return !at.recorded ? '<div class="cx-att">نسبة الحضور: <b>—</b> (لم تُسجل أيام الغياب)</div>' : '<div class="cx-att">نسبة الحضور: <b>' + A.d(at.pct) + "%</b> (غياب " + A.d(at.abs) + " يوم من " + A.d(at.days) + ")" + (at.fail ? ' - <b class="neg">أقل من الحد الأدنى ' + A.d(at.min) + "%</b>" : "") + "</div>"; })() +
-      '<table class="cx-tab"><thead><tr><th>المادة الدراسية</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>درجة الطالب</th><th>التقدير / الحالة</th></tr></thead><tbody>';
+      '<table class="cx-tab' + (c.rows.length > 8 ? " many" : "") + '"><thead><tr><th>المادة الدراسية</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>درجة الطالب</th><th>التقدير / الحالة</th></tr></thead><tbody>';
     var minSum = 0, minAll = true;
-    c.rows.forEach(function (r) {
+    function certRow(r) {
       var lbl = "", cls = "";
       if (r.t != null) {
-        if (r.pass === false) { lbl = "راسب"; cls = ' class="neg"'; }
+        if (r.status) { lbl = r.status; if (r.pass === false) cls = ' class="neg"'; }
         else lbl = A.gradeLabel(r.max ? r.t / r.max * 100 : 0);
       }
       var mv = "";
-      if (A.minSet(r.sub)) { mv = A.d(A.r1(App.minOf(r.sub) * times)); if (r.sub.inTotal) minSum += App.minOf(r.sub) * times; }
+      if (A.minSet(r.sub)) { mv = A.d(A.r1(App.minOf(r.sub))); if (r.sub.inTotal) minSum += App.minOf(r.sub); }
       else if (r.sub.inTotal) minAll = false;
-      h += "<tr><td>" + esc(r.sub.name) + "</td><td>" + A.d(r.max) + "</td><td>" + mv + "</td><td><b>" + (r.t == null ? "" : A.d(r.t)) + "</b></td><td" + cls + ">" + esc(lbl) + "</td></tr>";
-    });
+      return "<tr><td>" + esc(r.sub.name) + "</td><td>" + A.d(r.max) + "</td><td>" + mv + "</td><td><b>" + (r.t == null ? "" : A.d(r.t)) + "</b></td><td" + cls + ">" + esc(lbl) + "</td></tr>";
+    }
+    c.rows.filter(function (r) { return r.sub.inTotal; }).forEach(function (r) { h += certRow(r); });
+    var outs = c.rows.filter(function (r) { return !r.sub.inTotal; });
+    if (outs.length) {
+      h += '<tr class="sep"><td colspan="5">مواد خارج المجموع (لا تُضاف إلى المجموع الكلي ولا إلى النسبة)</td></tr>';
+      outs.forEach(function (r) { h += certRow(r); });
+    }
     h += "</tbody>";
     if (term !== "r2") {
       h += '<tfoot><tr><td>المجموع الكلي للدرجات</td><td>' + A.d(c.max) + "</td><td>" + (minAll ? A.d(A.r1(minSum)) : "—") + "</td><td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "%</td></tr></tfoot>";
     }
     h += "</table>";
+    if (term !== "r2" && c.fails.length) h += '<div class="cx-att">المواد دون المستوى: <b>' + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "</b> - له دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة (قرار 151/2026).</div>";
+    var atc = c.att || A.att(st);
+    if (atc.fail) h += '<div class="cx-att">لا يُنقل الطالب للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026).</div>';
     var pill = c.result === "ناجح" && term === "yr" ? "ناجح ومنقول للصف الأعلى" : c.result;
     var good = c.result === "ناجح";
     var msg = good ? "نهنئ الطالب / الطالبة على تفوقه واجتيازه جميع المواد الدراسية بنجاح."
-      : (c.att && c.att.fail && !c.fails.length) ? "الطالب لم يستوفِ شرط الحضور المطلوب (" + A.d(c.att.min) + "%)."
+      : (c.att && c.att.fail && !c.fails.length) ? "الطالب لم يستوفِ شرط الحضور المطلوب (" + A.d(c.att.min) + "%)، ولا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة."
       : c.complete ? "برجاء مراجعة الكنترول بخصوص المواد التي لم تُجتز." : "لم تُرصد جميع الدرجات بعد، والنتيجة غير نهائية.";
     h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b>" + (A.gradeAct(c.pct) ? '<i class="cx-act">' + esc(A.gradeAct(c.pct)) + "</i>" : "") + "</div>" +
       '<div><span>النتيجة النهائية</span><b class="cx-pill2' + (good ? "" : " bad") + '">' + esc(pill) + "</b></div>" +
@@ -173,7 +198,7 @@
     var term = db.ui.term, list = A.studentsOf(g.id).filter(function (s) { return !state.pstu || s.id === state.pstu; }), out = [];
     list.forEach(function (s) {
       var c = A.calc(s, term); if (c.na) return;
-      out.push('<div class="notice"><h3>إخطار ولي الأمر - ' + esc(db.settings.school) + "</h3><p>السيد ولي أمر الطالب / الطالبة: <b>" + esc(s.name) + "</b> (" + esc(g.name) + ") رقم الجلوس " + A.d(esc(s.seat)) + "</p><p>نحيطكم علمًا بأن نتيجة " + esc(A.TERMS[term]) + " للعام الدراسي " + A.d(esc(db.settings.year)) + ": <b>" + esc(c.result) + "</b>" + (term !== "r2" && c.complete ? " بمجموع " + A.d(c.total) + " من " + A.d(c.max) + " ونسبة " + A.d(c.pct) + "% وتقدير " + esc(c.grade) + (A.gradeAct(c.pct) ? "، ويُقترح له: " + esc(A.gradeAct(c.pct)) : "") : "") + "." + (c.fails.length ? " المواد التي لم يجتزها: " + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "." : "") + "</p><p>برجاء التوقيع بالعلم: ........................</p>" + (db.settings.footer ? "<small>" + esc(db.settings.footer) + "</small>" : "") + "</div>");
+      out.push('<div class="notice"><h3>إخطار ولي الأمر - ' + esc(db.settings.school) + "</h3><p>السيد ولي أمر الطالب / الطالبة: <b>" + esc(s.name) + "</b> (" + esc(g.name) + ") رقم الجلوس " + A.d(esc(s.seat)) + "</p><p>نحيطكم علمًا بأن نتيجة " + esc(A.TERMS[term]) + " للعام الدراسي " + A.d(esc(db.settings.year)) + ": <b>" + esc(c.result) + "</b>" + (term !== "r2" && c.complete ? " بمجموع " + A.d(c.total) + " من " + A.d(c.max) + " ونسبة " + A.d(c.pct) + "% وتقدير " + esc(c.grade) + (A.gradeAct(c.pct) ? "، ويُقترح له: " + esc(A.gradeAct(c.pct)) : "") : "") + "." + (c.fails.length ? " المواد دون المستوى (لها دور ثانٍ): " + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "." : "") + (A.att(s).fail ? " ولا يُنقل الطالب للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة." : "") + "</p><p>برجاء التوقيع بالعلم: ........................</p>" + (db.settings.footer ? "<small>" + esc(db.settings.footer) + "</small>" : "") + "</div>");
     });
     return out.length ? chunk(out, 4).map(function (p) { return '<section class="pg">' + p.join("") + "</section>"; }).join("") : "<p>لا توجد بيانات.</p>";
   };
@@ -196,7 +221,7 @@
     return listDoc("كشف طلاب الدور الثاني", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المواد المطلوب امتحانها", function (x) { return esc(x.c.fails.map(function (f) { return f.name; }).join("، ")); }]]);
   };
   B.stat = function (g) {
-    return '<section class="pg">' + hdr("إحصاء " + g.name, A.TERMS[db.ui.term] + (A.state.rs ? " - الفصل " + A.state.rs : "")) + '<div class="stabwrap">' + A.statHtml(g, db.ui.term, A.state.rs || "") + "</div>" + sigs() + "</section>";
+    return '<section class="pg">' + hdr("إحصاء " + g.name, A.TERMS[db.ui.term] + (A.state.rs ? " - الفصل " + A.state.rs : "")) + '<div class="stabwrap">' + A.statHtml(g, db.ui.term, A.state.rs || "") + '</div><div class="pdecree">ناجحون = من اجتاز المواد كلها. له برنامج علاجي = من نسبته أقل من 50%. النسبة = ناجحون ÷ حاضرون. دون المستوى في مادة يعني دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026). التربية الدينية لا تدخل في المجموع الكلي.</div>' + sigs() + "</section>";
   };
   B.general = function (g) {
     var term = db.ui.term, ranks = term === "r2" ? {} : A.ranks(g.id, term);

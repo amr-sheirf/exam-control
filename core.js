@@ -31,18 +31,30 @@ var App = window.App = {};
   };
   App.r1 = function (n) { return Math.round(n * 100) / 100; };
 
+  // مواد تُرصد وتظهر بدرجاتها وتقديرها ولا تدخل في المجموع الكلي ولا في النسبة
+  // [الاسم، التقييمات، التحريري، تدخل في المجموع (0/1)، شرط للنجاح (0/1)، النهاية الصغرى]
+  App.OUTSIDE = [
+    ["التربية الدينية", 40, 60, 0, 0, 70],
+    ["تكنولوجيا المعلومات (ICT)", 34, 66, 0, 0],
+    ["التربية البدنية", 40, 60, 0, 0],
+    ["التربية الفنية", 40, 60, 0, 0],
+    ["التوكاتسو", 40, 60, 0, 0],
+    ["المجالات", 40, 60, 0, 0],
+    ["الموسيقى", 40, 60, 0, 0]
+  ];
+  App.ACADEMIC = [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60]];
   App.STAGES = {
     kg: { name: "رياض الأطفال", grades: ["المستوى الأول KG1", "المستوى الثاني KG2"],
       subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["الأنشطة والمهارات", 40, 60]] },
     primary: { name: "المرحلة الابتدائية",
       grades: ["الصف الأول الابتدائي", "الصف الثاني الابتدائي", "الصف الثالث الابتدائي", "الصف الرابع الابتدائي", "الصف الخامس الابتدائي", "الصف السادس الابتدائي"],
-      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 40, 60, 1, 1], ["الحاسب الآلي", 34, 66, 0, 0]] },
+      subs: App.ACADEMIC.concat(App.OUTSIDE) },
     prep: { name: "المرحلة الإعدادية",
       grades: ["الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي"],
-      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 40, 60, 1, 1], ["الحاسب الآلي", 34, 66, 0, 0]] },
+      subs: App.ACADEMIC.concat(App.OUTSIDE) },
     secondary: { name: "المرحلة الثانوية",
       grades: ["الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي"],
-      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["اللغة الأجنبية الثانية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 40, 60, 0, 0]] }
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["اللغة الأجنبية الثانية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60]].concat(App.OUTSIDE) }
   };
   App.EDU_TYPES = ["مدارس رسمية", "مدارس رسمية لغات", "مدارس رسمية متميزة لغات", "مدارس خاصة", "مدارس دولية", "تعليم فني", "مدارس تجريبية"];
   App.STATUSES = ["مستجد", "منقول", "معيد", "منقطع"];
@@ -91,6 +103,7 @@ var App = window.App = {};
     App.normScale(d);
     (d.students || []).forEach(function (s) { if (!s.status) s.status = "مستجد"; });
     var nn = App.normalizeMax(d); if (nn) d._norm = nn;
+    App.normSubjects(d);
     return d;
   }
   // every subject's maximum is 100: rescale subjects, minimums and recorded marks built on another maximum
@@ -115,15 +128,41 @@ var App = window.App = {};
     });
     return n;
   };
+  // المواد خارج المجموع: تُرصد وتظهر ولا تدخل المجموع. الدين نهايته الصغرى 70
+  App.normSubjects = function (d) {
+    if ((d.settings.subsFix || 0) >= 2) return 0;
+    var added = 0, kg = d.settings.stage === "kg";
+    var nk = function (n) { return String(n || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim(); };
+    (d.grades || []).forEach(function (g) {
+      var subs = (d.subjects || []).filter(function (x) { return x.gradeId === g.id; });
+      if (!subs.length || kg) return;
+      subs.forEach(function (x) {
+        if (/حاسب|تكنولوجيا المعلومات/.test(x.name)) x.name = "تكنولوجيا المعلومات (ICT)";
+        if (/دين/.test(x.name)) { x.min = 70; x.inTotal = false; x.mustPass = false; }
+        else if (/بدني|فني|توكاتسو|مجالات|موسيق|تكنولوجيا المعلومات/.test(x.name)) { x.inTotal = false; x.mustPass = false; }
+      });
+      App.OUTSIDE.forEach(function (o) {
+        var k = nk(o[0]);
+        if (subs.some(function (x) { return nk(x.name) === k; })) return;
+        d.subjects.push({ id: App.uid(), gradeId: g.id, name: o[0], a: o[1], w: o[2], min: o[5] == null ? null : o[5], inTotal: false, mustPass: false });
+        added++;
+      });
+    });
+    d.settings.subsFix = 2;
+    return added;
+  };
   // ---- class statistics (his layout: مقيّدون / حاضرون / غائبون / ناجحون / له برنامج علاجي / النسبة)
+  // غائب = «غ» في كل الخانات المرصودة، ولو مادة واحدة بدرجة حقيقية فهو حاضر
   App.absAll = function (st, term, subs) {
     subs = subs || App.subjectsOf(st.gradeId);
     if (!subs.length) return false;
+    var any = false;
     for (var i = 0; i < subs.length; i++) {
       var m = App.getMark(term, st.id, subs[i].id);
-      if (!(m.a === "غ" || m.w === "غ")) return false;
+      if (m.a === "غ" || m.w === "غ") { any = true; continue; }
+      if (m.a != null || m.w != null) return false;
     }
-    return true;
+    return any;
   };
   App.stat = function (gid, term, cls) {
     var subs = App.subjectsOf(gid), list = App.studentsOf(gid).filter(function (s) { return !cls || s.cls === cls; });
@@ -226,7 +265,7 @@ var App = window.App = {};
   App.addDefaultSubjects = function (gid, stage) {
     var st = App.STAGES[stage || App.db.settings.stage]; if (!st) return;
     st.subs.forEach(function (x) {
-      App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
+      App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], min: x[5] == null ? null : x[5], inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
     });
   };
 
@@ -250,30 +289,63 @@ var App = window.App = {};
   // the action recommended for a grade band (أنشطة إثرائية ... أنشطة علاجية)
   App.gradeAct = function (pct) { var b = gradeBand(pct); return b && b.act ? b.act : ""; };
 
+  App.T2MIN = 30; // قرار 151/2026: النجاح في المادة يحتاج 30% على الأقل من نهاية المادة في الفصل الثاني
+  function subTotals(st, s, terms) {
+    var per = {}, miss = 0, abs = false;
+    terms.forEach(function (tm) {
+      var m = mk(tm, st.id, s.id), ta = null, tw = null, mm = 0;
+      if (s.a > 0) { if (m.a == null) mm++; else { ta = sv(m.a); if (m.a === "غ") abs = true; } }
+      if (s.w > 0) { if (m.w == null) mm++; else { tw = sv(m.w); if (m.w === "غ") abs = true; } }
+      miss += mm;
+      per[tm] = { a: ta, w: tw, t: (ta == null && tw == null) ? null : (ta || 0) + (tw || 0) };
+    });
+    return { per: per, miss: miss, abs: abs };
+  }
+  // حالة المادة على مدار العام: متوسط الفصلين + شرط 30% من الفصل الثاني. null إذا كانت الدرجات ناقصة
+  App.yearPass = function (st, s) {
+    var g = subTotals(st, s, ["t1", "t2"]);
+    if (g.miss) return null;
+    var x1 = g.per.t1.t || 0, x2 = g.per.t2.t || 0, smax = s.a + s.w;
+    var t = App.r1((x1 + x2) / 2);
+    return (t + 1e-9 >= App.minOf(s)) && (x2 + 1e-9 >= smax * App.T2MIN / 100);
+  };
   App.calc = function (st, term) {
     var db = App.db, subs = App.subjectsOf(st.gradeId);
     if (term === "r2") return calcR2(st, subs);
     var terms = term === "yr" ? ["t1", "t2"] : [term];
     var rows = [], total = 0, max = 0, missing = 0, fails = [];
     subs.forEach(function (s) {
-      var a = null, w = null, abs = false, any = false;
-      terms.forEach(function (tm) {
-        var m = mk(tm, st.id, s.id);
-        if (s.a > 0) { if (m.a == null) missing++; else { a = (a || 0) + sv(m.a); any = true; if (m.a === "غ") abs = true; } }
-        if (s.w > 0) { if (m.w == null) missing++; else { w = (w || 0) + sv(m.w); any = true; if (m.w === "غ") abs = true; } }
-      });
-      var smax = (s.a + s.w) * terms.length, t = any ? (a || 0) + (w || 0) : null;
-      var pass = t == null ? null : t + 1e-9 >= App.minOf(s) * terms.length;
-      rows.push({ sub: s, a: a, w: w, t: t, max: smax, pass: pass, abs: abs });
+      var g = subTotals(st, s, terms), smax = s.a + s.w, t = null, pass = null, status = "", t2 = null;
+      if (!g.miss) {
+        if (term === "yr") {
+          var x1 = g.per.t1.t || 0, x2 = g.per.t2.t || 0;
+          t = App.r1((x1 + x2) / 2); t2 = x2;
+          var okTotal = t + 1e-9 >= App.minOf(s);
+          var okT2 = x2 + 1e-9 >= smax * App.T2MIN / 100;
+          pass = okTotal && okT2;
+        } else {
+          t = g.per[term].t;
+          pass = t == null ? null : t + 1e-9 >= App.minOf(s);
+        }
+        status = (!(s.inTotal || App.minSet(s)) || pass == null) ? "" : (pass ? "ناجح" : (term === "yr" && s.mustPass ? "دون المستوى - له دور ثانٍ" : "دون المستوى"));
+      } else if (s.inTotal) missing++;
+      var a = term === "yr" ? null : g.per[term].a, w = term === "yr" ? null : g.per[term].w;
+      rows.push({ sub: s, a: a, w: w, t: t, t2: t2, max: smax, pass: pass, status: status, abs: g.abs });
       if (s.inTotal) { total += t || 0; max += smax; }
       if (s.mustPass && pass === false) fails.push(s);
     });
-    var pct = max ? total / max * 100 : 0, res;
+    var pct = max ? total / max * 100 : 0, res, gate = db.settings.passPct || 50;
     if (missing) res = "غير مكتمل";
-    else if (term === "t1") res = fails.length ? "برنامج علاجي" : "ناجح";
-    else res = !fails.length ? "ناجح" : (fails.length <= db.settings.maxFails ? "دور ثان" : "راسب");
+    else if (term === "yr") res = fails.length ? "دور ثان" : "ناجح";
+    else if (term === "t2") {
+      // نهاية العام: القرار يعتمد على حالة المادة في الفصلين معًا (قرار 151/2026)
+      var yf = [];
+      subs.forEach(function (s) { if (s.mustPass && App.yearPass(st, s) === false) yf.push(s); });
+      var ff = yf.length ? yf : fails;
+      res = ff.length ? "دور ثان" : (pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح");
+    } else res = pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح";
     var at = App.att(st);
-    if (at.fail && res === "ناجح") res = "غير مستوفٍ للحضور";
+    if (at.fail && (res === "ناجح" || res === "دور ثان")) res = "غير مستوفٍ للحضور";
     return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing, att: at };
   };
   function calcR2(st, subs) {
@@ -282,10 +354,9 @@ var App = window.App = {};
     var rows = [], missing = 0, fails = [];
     yr.fails.forEach(function (s) {
       var m = mk("r2", st.id, s.id), smax = s.a + s.w, t = null;
-      if (m.w != null || m.a != null) t = sv(m.a || 0) + sv(m.w || 0);
-      else missing++;
+      if (m.w != null || m.a != null) t = sv(m.a || 0) + sv(m.w || 0); else missing++;
       var pass = t == null ? null : t + 1e-9 >= App.minOf(s);
-      rows.push({ sub: s, a: m.a == null ? null : m.a, w: m.w == null ? null : m.w, t: t, max: smax, pass: pass });
+      rows.push({ sub: s, a: m.a == null ? null : m.a, w: m.w == null ? null : m.w, t: t, max: smax, pass: pass, status: pass === null ? "" : (pass ? "ناجح" : "راسب") });
       if (pass === false) fails.push(s);
     });
     var at2 = App.att(st), res2 = missing ? "غير مكتمل" : (fails.length ? "راسب" : "ناجح");
@@ -385,7 +456,7 @@ var App = window.App = {};
       if (!s.committee) add("ناقص", s, "رقم اللجنة غير محدد");
       var at = App.att(s);
       if (at.days > 0 && !at.recorded) add("حضور", s, "أيام الغياب غير مسجلة");
-      else if (at.fail) add("حضور", s, "نسبة الحضور " + at.pct + "% أقل من الحد الأدنى " + at.min + "% (غياب " + at.abs + " يوم من " + at.days + ")");
+      else if (at.fail) add("حضور", s, "نسبة الحضور " + at.pct + "% أقل من الحد الأدنى " + at.min + "% (غياب " + at.abs + " يوم من " + at.days + ") - لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026)");
     });
     if ((+db.settings.days1 || 0) + (+db.settings.days2 || 0) <= 0) out.push({ cat: "ناقص", id: "", name: "أيام الدراسة", msg: "أيام الدراسة للفصلين غير مضبوطة، وشرط الحضور لا يُحسب حتى تضبطها من الإعدادات" });
     db.committees.forEach(function (c) {
@@ -394,7 +465,9 @@ var App = window.App = {};
     });
     db.grades.forEach(function (g) {
       var subs = App.subjectsOf(g.id);
-      subs.forEach(function (s) { if (!App.minSet(s)) out.push({ cat: "ناقص", id: "", name: g.name + " - " + s.name, msg: "النهاية الصغرى للمادة غير مضبوطة (يُحسب النجاح مؤقتًا بنسبة " + (App.db.settings.passPct || 50) + "% افتراضيًا وليس قاعدة رسمية)" }); });
+      subs.forEach(function (s) { if (s.inTotal && !App.minSet(s)) out.push({ cat: "ناقص", id: "", name: g.name + " - " + s.name, msg: "النهاية الصغرى للمادة غير مضبوطة (يُحسب النجاح مؤقتًا بنسبة " + (App.db.settings.passPct || 50) + "% افتراضيًا وليس قاعدة رسمية)" }); });
+      var outSubs = subs.filter(function (s) { return !s.inTotal; });
+      if (!outSubs.length) out.push({ cat: "ناقص", id: "", name: g.name, msg: "لا توجد مواد خارج المجموع (الدين، تكنولوجيا المعلومات، التربية البدنية، الفنية، التوكاتسو، المجالات، الموسيقى)" });
       if (!subs.length) out.push({ cat: "خطأ", id: "", name: g.name, msg: "لا توجد مواد دراسية لهذا الصف" });
       App.studentsOf(g.id).forEach(function (s) {
         ["t1", "t2"].forEach(function (tm) {
