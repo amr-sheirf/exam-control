@@ -224,3 +224,11 @@ tr.nomin td{background:#FFE2DE}
   .pg.certx{height:296mm;margin:0;box-shadow:none;page-break-after:always}
   .cx-tab thead th,.cx-tab tfoot td,.cx-info th,.cx-pill,.cx-pill2,.cx-logo,.cx-underline{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* picker used by "copy subjects to another grade" */
+.picklist{display:flex;flex-direction:column;gap:6px;margin:8px 0 2px}
+.picklist label{display:flex;flex-direction:row;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:9px 11px;cursor:pointer;background:var(--card)}
+.picklist label:hover{background:var(--th)}
+.picklist input{width:auto;margin:0;flex:none}
+.picklist .pn{flex:1;font-size:14px}
+.picklist .pm{font-size:12px;color:var(--muted);white-space:nowrap}

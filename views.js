@@ -191,7 +191,7 @@
     var g = A.curGrade();
     if (!g) return '<h2 class="ptitle">الصفوف والمواد</h2>' + needGrade("اختر المرحلة الدراسية أولًا لإنشاء الصفوف.");
     var subs = A.subjectsOf(g.id), tA = 0, tW = 0;
-    var h = '<h2 class="ptitle">الصفوف والمواد - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addSub">+ إضافة مادة</button><button data-act="defSubs">استعادة المواد الافتراضية</button><button data-act="copySubs">نسخ المواد لباقي الصفوف</button><button data-act="renGrade">تعديل اسم الصف</button></div>';
+    var h = '<h2 class="ptitle">الصفوف والمواد - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addSub">+ إضافة مادة</button><button data-act="defSubs">استعادة المواد الافتراضية</button><button data-act="copySubs">نسخ المواد لصف آخر</button><button data-act="renGrade">تعديل اسم الصف</button></div>';
     h += '<div class="wrap"><table><thead><tr><th>م</th><th>المادة</th><th>درجة التقييمات</th><th>درجة التحريري</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>تدخل في المجموع</th><th>شرط للنجاح</th><th>إجراءات</th></tr></thead><tbody>';
     subs.forEach(function (s, i) {
       if (s.inTotal) { tA += s.a; tW += s.w; }
@@ -252,16 +252,36 @@
     A.addDefaultSubjects(g.id); A.save(); render();
   };
   H.copySubs = function () {
-    var g = A.curGrade();
-    if (!A.confirm("نسخ مواد " + g.name + " لكل الصفوف الأخرى؟ سيتم استبدال موادها ودرجاتها المرصودة.")) return;
-    var src = A.subjectsOf(g.id);
-    db.grades.forEach(function (o) {
-      if (o.id === g.id) return;
-      A.subjectsOf(o.id).forEach(function (s) { ["t1", "t2", "r2"].forEach(function (t) { Object.keys(db.marks[t]).forEach(function (k) { delete db.marks[t][k][s.id]; }); }); });
-      db.subjects = db.subjects.filter(function (s) { return s.gradeId !== o.id; });
-      src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: o.id, name: s.name, a: s.a, w: s.w, min: A.minSet(s) ? s.min : null, inTotal: s.inTotal, mustPass: s.mustPass }); });
+    var g = A.curGrade(), src = A.subjectsOf(g.id), others = db.grades.filter(function (o) { return o.id !== g.id; });
+    if (!others.length) { A.toast("لا توجد صفوف أخرى تنسخ إليها"); return; }
+    if (!src.length) { A.toast("لا توجد مواد في " + g.name + " لتنسخها"); return; }
+    var dlg = $("#dlg");
+    var h = '<form id="gform"><h2>نسخ مواد ' + esc(g.name) + '</h2>' +
+      '<p class="muted">هتُنسخ <b>' + (src.length === 1 ? "مادة واحدة" : src.length === 2 ? "مادتان" : A.d(src.length) + " مواد") + '</b> للصفوف التي تختارها. مواد الصف المستهدف ودرجاته المرصودة تُستبدل.</p>' +
+      '<div class="card" style="margin:0 0 12px"><b>المواد التي ستُنسخ:</b> ' +
+      src.map(function (s) { return esc(s.name) + " (" + A.d(s.a + s.w) + ")"; }).join(" · ") + "</div>" +
+      '<b>اختر الصف أو الصفوف:</b><div class="picklist">';
+    others.forEach(function (o) {
+      var n = A.subjectsOf(o.id).length, st = A.studentsOf(o.id).length;
+      h += '<label><input type="checkbox" name="g_' + esc(o.id) + '" value="' + esc(o.id) + '"> <span class="pn">' + esc(o.name) + '</span> <small class="pm">' +
+        (n ? (n === 1 ? "مادة واحدة حالية" : n === 2 ? "مادتان حاليتان" : A.d(n) + " مواد حالية") + " - تُستبدل" : "بدون مواد") + (st ? " · " + A.d(st) + " طالب" : "") + "</small></label>";
     });
-    A.save(); A.toast("تم النسخ"); render();
+    h += '</div><div class="actions"><button class="primary" type="submit">نسخ للصفوف المختارة</button><button type="button" id="gcancel">إلغاء</button></div></form>';
+    dlg.innerHTML = h; dlg.showModal();
+    $("#gcancel", dlg).onclick = function () { dlg.close(); };
+    $("#gform", dlg).onsubmit = function (e) {
+      e.preventDefault();
+      var ids = A.$$("input[type=checkbox]:checked", dlg).map(function (x) { return x.value; });
+      if (!ids.length) { A.toast("اختر صفًا واحدًا على الأقل"); return; }
+      var names = ids.map(function (id) { return A.grade(id).name; });
+      if (!A.confirm("نسخ مواد " + g.name + " إلى: " + names.join("، ") + "؟ ستُستبدل مواد هذه الصفوف ودرجاتها المرصودة.")) return;
+      ids.forEach(function (id) {
+        A.subjectsOf(id).forEach(function (s) { ["t1", "t2", "r2"].forEach(function (t) { Object.keys(db.marks[t]).forEach(function (k) { delete db.marks[t][k][s.id]; }); }); });
+        db.subjects = db.subjects.filter(function (s) { return s.gradeId !== id; });
+        src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: id, name: s.name, a: s.a, w: s.w, min: A.minSet(s) ? s.min : null, inTotal: s.inTotal, mustPass: s.mustPass }); });
+      });
+      A.save(); dlg.close(); A.toast("تم نسخ المواد إلى " + names.join("، ")); render();
+    };
   };
   H.renGrade = function () {
     var g = A.curGrade();
