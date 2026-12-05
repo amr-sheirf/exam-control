@@ -146,3 +146,5 @@ body.locked #app{display:none}
 .gwarn{background:#fff8e6;border:1px solid #f0d58a;border-radius:8px;padding:8px 10px;margin:10px 0;font-size:14px}
 .gmsg{min-height:20px;margin-top:8px;font-size:14px}.gmsg.bad{color:var(--bad)}.gmsg.ok{color:var(--ok)}
 .muted.small{font-size:13px}
+
+body:not(.prot) .top [data-act=logout]{display:none}

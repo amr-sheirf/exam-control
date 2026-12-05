@@ -79,7 +79,7 @@ var App = window.App = {};
     ["t1", "t2", "r2"].forEach(function (t) { if (!d.marks[t]) d.marks[t] = {}; });
     return d;
   }
-  App.db = blank(); // real data is loaded after login (auth.js)
+  App.db = load();
   App.migratedFix = function () {
     var db = App.db;
     if (db.migrated) {

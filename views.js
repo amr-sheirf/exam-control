@@ -599,7 +599,7 @@
   // ---------- backup
   V.backup = function () {
     var lb = db.ui.lastBackup ? new Date(db.ui.lastBackup).toLocaleString("ar-EG") : "لم تؤخذ نسخة بعد";
-    return '<h2 class="ptitle">النسخ الاحتياطي والاسترجاع</h2><div class="card"><p>البيانات محفوظة مشفّرة داخل المتصفح على هذا الجهاز فقط. النسخة الاحتياطية تُشفَّر بنفس كلمة المرور (ولا تُسترجع كلمة المرور إذا نُسيت). إذا مُسحت بيانات المتصفح أو تغير الجهاز تضيع. احفظ النسخة في مكان آمن.</p><p>آخر نسخة احتياطية: <b>' + esc(lb) + '</b></p><div class="toolbar"><button class="primary" data-act="backup">حفظ نسخة احتياطية (ملف)</button><button data-act="restore">استرجاع نسخة احتياطية</button><input type="file" id="fileRestore" accept=".json,application/json" hidden></div><p class="muted">ملف النسخة يحتوي أسماء وأرقام قومية للطلاب. لا ترسله لأحد ولا ترفعه على الإنترنت.</p></div>';
+    return '<h2 class="ptitle">النسخ الاحتياطي والاسترجاع</h2><div class="card"><p>البيانات محفوظة داخل المتصفح على هذا الجهاز فقط. إذا فعّلت كلمة المرور من الإعدادات فهي مشفّرة والنسخة الاحتياطية تُشفَّر بنفس الكلمة (ولا تُسترجع كلمة المرور إذا نُسيت). إذا مُسحت بيانات المتصفح أو تغير الجهاز تضيع. احفظ النسخة في مكان آمن.</p><p>آخر نسخة احتياطية: <b>' + esc(lb) + '</b></p><div class="toolbar"><button class="primary" data-act="backup">حفظ نسخة احتياطية (ملف)</button><button data-act="restore">استرجاع نسخة احتياطية</button><input type="file" id="fileRestore" accept=".json,application/json" hidden></div><p class="muted">ملف النسخة يحتوي أسماء وأرقام قومية للطلاب. لا ترسله لأحد ولا ترفعه على الإنترنت.</p></div>';
   };
   V.backup_after = function () {
     $("#fileRestore").onchange = function (e) {

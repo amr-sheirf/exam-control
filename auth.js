@@ -1,7 +1,7 @@
 "use strict";
 (function () {
   var A = App, $ = A.$, esc = A.esc, db = A.db;
-  var KEY3 = "exam-control-v3", ITER = 250000, IDLE_MS = 20 * 60 * 1000;
+  var KEY3 = "exam-control-v3", PLAIN = "exam-control-v2", ITER = 250000, IDLE_MS = 20 * 60 * 1000;
   var sess = null, chain = Promise.resolve(), fails = 0, idleT = null;
   var enc = new TextEncoder(), dec = new TextDecoder();
 
@@ -45,7 +45,9 @@
   }
   A.save = function (silent) {
     if (!silent) db.ui.dirty = (db.ui.dirty || 0) + 1;
-    persist(); return true;
+    if (sess) persist();
+    else { try { localStorage.setItem(PLAIN, JSON.stringify(db)); } catch (e) { A.toast("تعذر الحفظ: مساحة التخزين ممتلئة. خذ نسخة احتياطية الآن."); return false; } }
+    return true;
   };
 
   // ---- gate UI
@@ -60,15 +62,16 @@
   function setMsg(t, ok) { var m = $("#gmsg"); if (m) { m.textContent = t; m.className = ok ? "gmsg ok" : "gmsg bad"; } }
   function busy(b) { var x = $("#gform button.primary"); if (x) { x.disabled = b; if (b) x.dataset.t = x.textContent; x.textContent = b ? "جارٍ المعالجة..." : (x.dataset.t || x.textContent); } }
 
+  function closeGate() { var g = $("#gate"); if (g) g.remove(); document.body.classList.remove("locked"); }
   function showSetup() {
-    var hasOld = false; try { var o = JSON.parse(localStorage.getItem("exam-control-v2")); hasOld = !!(o && o.v === 2); } catch (e) { }
-    gate('<p class="muted">أول استخدام: اختر اسم مستخدم وكلمة مرور. لن يفتح النظام إلا بهما.' + (hasOld ? " البيانات الموجودة على هذا الجهاز ستُشفَّر بها." : "") + '</p>' +
+    gate('<p class="muted">اختر اسم مستخدم وكلمة مرور. بعدها لن يفتح النظام إلا بهما، وتُشفَّر البيانات الحالية بها.</p>' +
       '<form id="gform" autocomplete="off"><label>اسم المستخدم<input id="gu" required autocomplete="username"></label>' +
       '<label>كلمة المرور (٨ أحرف على الأقل)<input id="gp" type="password" required autocomplete="new-password"></label>' +
       '<label>تأكيد كلمة المرور<input id="gp2" type="password" required autocomplete="new-password"></label>' +
       '<div class="gwarn"><b>تنبيه مهم:</b> كلمة المرور لا يمكن استرجاعها إذا نُسيت. البيانات مشفّرة بها ولا يوجد أي طريقة لفتحها بدونها، ولا أحد يستطيع إعادتها لك. احفظها في مكان آمن.</div>' +
       '<label class="chk"><input id="gack" type="checkbox"> فهمت أن كلمة المرور لا تُسترجع</label>' +
-      '<button class="primary" type="submit">إنشاء الحساب وبدء الاستخدام</button><div id="gmsg" class="gmsg"></div></form>');
+      '<button class="primary" type="submit">تفعيل الحماية</button><button type="button" id="gcancel" style="width:100%;margin-top:8px">إلغاء</button><div id="gmsg" class="gmsg"></div></form>');
+    $("#gcancel").onclick = function () { closeGate(); A.render(); };
     $("#gform").onsubmit = function (e) {
       e.preventDefault();
       var u = normUser($("#gu").value), p = $("#gp").value;
@@ -80,15 +83,12 @@
       var salt = crypto.getRandomValues(new Uint8Array(16));
       derive(p, salt, ITER).then(function (key) {
         sess = { key: key, salt: salt, iter: ITER, user: u };
-        var d = A.blank();
-        try { var o = JSON.parse(localStorage.getItem("exam-control-v2")); if (o && o.v === 2) d = o; } catch (e) { }
-        replaceDb(d);
         return persist();
       }).then(function () {
         if (!localStorage.getItem(KEY3)) throw 0;
-        localStorage.removeItem("exam-control-v2"); localStorage.removeItem("exam-control-v1");
-        start();
-      }).catch(function () { sess = null; busy(false); setMsg("تعذر إنشاء الحساب. تأكد من دعم المتصفح للتشفير وتشغيل الصفحة عبر https."); });
+        localStorage.removeItem(PLAIN); localStorage.removeItem("exam-control-v1");
+        document.body.classList.add("prot"); closeGate(); idle(); A.toast("تم تفعيل الحماية بكلمة مرور"); A.render();
+      }).catch(function () { sess = null; busy(false); setMsg("تعذر التفعيل. تأكد من دعم المتصفح للتشفير وتشغيل الصفحة عبر https."); });
     };
   }
 
@@ -101,8 +101,8 @@
     $("#gforgot").onclick = function (e) {
       e.preventDefault();
       if (window.prompt("سيتم حذف كل البيانات المشفرة على هذا الجهاز نهائيًا ولا يمكن التراجع. اكتب كلمة: مسح") !== "مسح") return;
-      localStorage.removeItem(KEY3); localStorage.removeItem("exam-control-v2"); localStorage.removeItem("exam-control-v1");
-      showSetup();
+      localStorage.removeItem(KEY3); localStorage.removeItem(PLAIN); localStorage.removeItem("exam-control-v1");
+      replaceDb(A.blank()); document.body.classList.remove("prot"); start();
     };
     $("#gform").onsubmit = function (e) {
       e.preventDefault();
@@ -114,7 +114,7 @@
         return open(key, rec.iv, rec.ct).then(function (txt) {
           var o = JSON.parse(txt);
           if (o.u !== u) throw 0;
-          return wait.then(function () { sess = { key: key, salt: salt, iter: rec.iter, user: u }; replaceDb(o.db); fails = 0; start(); });
+          return wait.then(function () { sess = { key: key, salt: salt, iter: rec.iter, user: u }; replaceDb(o.db); fails = 0; document.body.classList.add("prot"); start(); });
         });
       }).catch(function () {
         wait.then(function () { fails++; busy(false); setMsg("اسم المستخدم أو كلمة المرور غير صحيحة"); $("#gp").value = ""; $("#gp").focus(); });
@@ -123,6 +123,7 @@
   }
 
   function lock() {
+    if (!sess) return;
     sess = null; clearTimeout(idleT);
     replaceDb(A.blank());
     showLogin();
@@ -132,21 +133,21 @@
 
   function start() { unlockUI(); idle(); A.render(); }
   A.start = function () {
-    document.body.classList.add("locked");
-    if (!(window.crypto && crypto.subtle)) { gate('<div class="gmsg bad">هذا المتصفح لا يدعم التشفير المطلوب. افتح النظام عبر رابط https في متصفح حديث.</div>'); return; }
-    if (record()) showLogin(); else showSetup();
+    if (record()) { document.body.classList.add("locked"); if (!(window.crypto && crypto.subtle)) { gate('<div class="gmsg bad">هذا المتصفح لا يدعم التشفير المطلوب. افتح النظام عبر رابط https في متصفح حديث.</div>'); return; } showLogin(); }
+    else start();
   };
 
   // ---- backups (same password as the account)
   A.exportBackup = function () {
     var copy = JSON.parse(JSON.stringify(db)); copy.exportedAt = new Date().toISOString(); copy.app = "exam-control";
+    if (!sess) { A.download("control-backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(copy), "application/json"); return Promise.resolve(); }
     return seal(sess.key, JSON.stringify(copy)).then(function (x) {
       A.download("control-backup-" + new Date().toISOString().slice(0, 10) + ".enc.json", JSON.stringify({ app: "exam-control", enc: 1, salt: b64(sess.salt), iter: sess.iter, iv: x.iv, ct: x.ct }), "application/json");
     });
   };
   A.decryptBackup = function (f) {
     var salt = unb64(f.salt);
-    var p = (b64(salt) === b64(sess.salt) && f.iter === sess.iter) ? open(sess.key, f.iv, f.ct).catch(function () { return ask(); }) : ask();
+    var p = (sess && b64(salt) === b64(sess.salt) && f.iter === sess.iter) ? open(sess.key, f.iv, f.ct).catch(function () { return ask(); }) : ask();
     function ask() {
       var pw = window.prompt("هذه النسخة مشفرة بكلمة مرور أخرى. اكتب كلمة مرور النسخة:");
       if (!pw) return Promise.reject();
@@ -171,6 +172,34 @@
     };
   };
   A.accountCard = function () {
-    return '<div class="card"><h3>الحساب والأمان</h3><p>المستخدم: <b>' + esc(sess ? sess.user : "") + '</b>. البيانات مشفّرة على هذا الجهاز (AES-256 ومفتاح مشتق من كلمة المرور). <b>كلمة المرور لا يمكن استرجاعها إذا نُسيت.</b> يُقفل النظام تلقائيًا بعد ٢٠ دقيقة بدون استخدام.</p><div class="toolbar"><button data-act="chpass">تغيير كلمة المرور</button><button data-act="logout">تسجيل الخروج</button></div></div>';
+    var on = !!sess;
+    return '<div class="card"><h3>الحماية بكلمة مرور</h3><label class="chk"><input type="checkbox" id="protSw"' + (on ? " checked" : "") + '> <b>طلب كلمة مرور عند الفتح</b></label>' +
+      '<p class="muted">' + (on ? "المستخدم: <b>" + esc(sess.user) + "</b>. البيانات مشفّرة على هذا الجهاز (AES-256 ومفتاح مشتق من كلمة المرور) والنسخ الاحتياطية تُشفَّر بنفس الكلمة. " : "مغلقة الآن: النظام يفتح مباشرة والبيانات محفوظة على هذا الجهاز بدون تشفير. عند التفعيل تُشفَّر البيانات الحالية وتُطلب كلمة المرور عند كل فتح. ") +
+      '<b>كلمة المرور لا يمكن استرجاعها إذا نُسيت.</b>' + (on ? " يُقفل النظام تلقائيًا بعد ٢٠ دقيقة بدون استخدام." : "") + '</p>' +
+      (on ? '<div class="toolbar"><button data-act="chpass">تغيير كلمة المرور</button><button data-act="logout">تسجيل الخروج</button></div>' : "") + '</div>';
   };
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "protSw") return;
+    if (!(window.crypto && crypto.subtle)) { alert("المتصفح لا يدعم التشفير، افتح النظام عبر https."); A.render(); return; }
+    if (e.target.checked) showSetup(); else showDisable();
+  });
+  function showDisable() {
+    gate('<h3>إيقاف الحماية</h3><p class="muted">اكتب كلمة المرور الحالية للتأكيد. ستُفكّ تشفير البيانات وتُحفظ على هذا الجهاز بدون كلمة مرور، وبعدها يفتح النظام مباشرة.</p>' +
+      '<form id="gform"><label>كلمة المرور الحالية<input id="gp" type="password" required autocomplete="current-password"></label>' +
+      '<button class="primary" type="submit">إيقاف الحماية</button><button type="button" id="gcancel" style="width:100%;margin-top:8px">إلغاء</button><div id="gmsg" class="gmsg"></div></form>');
+    $("#gp").focus();
+    $("#gcancel").onclick = function () { closeGate(); A.render(); };
+    $("#gform").onsubmit = function (e) {
+      e.preventDefault(); busy(true);
+      var rec = record();
+      derive($("#gp").value, unb64(rec.salt), rec.iter).then(function (k) { return open(k, rec.iv, rec.ct); }).then(function (txt) {
+        JSON.parse(txt);
+        return chain.then(function () {
+          localStorage.setItem(PLAIN, JSON.stringify(db));
+          localStorage.removeItem(KEY3); sess = null; clearTimeout(idleT);
+          document.body.classList.remove("prot"); closeGate(); A.toast("تم إيقاف الحماية"); A.render();
+        });
+      }).catch(function () { busy(false); setMsg("كلمة المرور غير صحيحة"); });
+    };
+  }
 })();
