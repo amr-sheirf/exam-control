@@ -354,8 +354,8 @@
     ["t1", "t2", "r2"].forEach(function (t) { delete db.marks[t][s.id]; });
     A.save(); render();
   };
-  var COLS = ["كود الطالب", "الاسم", "الرقم القومي", "النوع", "نوع القيد", "الفصل", "رقم الجلوس", "الرقم السري", "رقم اللجنة", "غياب ف1", "غياب ف2"];
-  var KEYS = ["code", "name", "nid", "gender", "enrollType", "cls", "seat", "secret", "committee", "abs1", "abs2"];
+  // ---- students: one column scheme shared by the export, the template and the import
+  var COLS = A.stuCols(), KEYS = A.stuEditKeys();
   A.download = function (name, text, type) {
     var blob = new Blob([type ? text : "\ufeff" + text], { type: type || "text/csv;charset=utf-8" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -363,33 +363,33 @@
   };
   function csvCell(v) { v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\t]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   A.csvCell = csvCell;
-  function xlsxDownload(name, wb) {
-    var buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-    var blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
-  }
-  function mkBook(rows, sheetName, widths) {
-    var ws = XLSX.utils.aoa_to_sheet(rows); ws["!cols"] = widths.map(function (w) { return { wch: w }; });
-    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, sheetName); wb.Workbook = { Views: [{ RTL: true }] };
-    return wb;
-  }
-  var WID = [12, 34, 18, 8, 12, 8, 12, 12, 12, 8, 8];
+  function stuTitle(g) { return "بيانات الطلاب - " + g.name + " - العام " + (db.settings.year || ""); }
   H.expStu = function () {
-    if (!window.XLSX) { A.toast("مكتبة Excel لم تُحمَّل"); return; }
-    var g = A.curGrade(), rows = [COLS];
-    A.studentsOf(g.id).forEach(function (s) { rows.push(KEYS.map(function (k) { return s[k] == null ? "" : String(s[k]); })); });
-    xlsxDownload("students-" + g.name + ".xlsx", mkBook(rows, "الطلاب", WID));
+    var g = A.curGrade(), list = A.studentsOf(g.id);
+    A.xlsxDownload("students-" + g.name + ".xlsx", { sheets: [A.stuSheet(list, stuTitle(g))] });
   };
   H.tplStu = function () {
-    if (!window.XLSX) { A.toast("مكتبة Excel لم تُحمَّل"); return; }
-    var wb = mkBook([COLS], "الطلاب", WID);
-    var help = [["تعليمات الاستيراد"], ["كل عمود في ورقة الطلاب يمثل حقلًا مستقلًا. السطر الأول عناوين الأعمدة ولا يُغيَّر."], ["الاسم إجباري. باقي الأعمدة اختيارية."], ["النوع: ذكر أو أنثى (يُؤخذ من الرقم القومي إن تُرك فارغًا)."], ["نوع القيد: منتظم - منتسب - خدمات"], ["غياب ف1 وغياب ف2: عدد أيام الغياب في كل فصل (أرقام، اختياري)."], ["كود الطالب والرقم القومي لا يتكرران."], ["اكتب الأكواد والأرقام كنص حتى لا تُحذف الأصفار من أولها."]];
-    var w2 = XLSX.utils.aoa_to_sheet(help); w2["!cols"] = [{ wch: 80 }]; XLSX.utils.book_append_sheet(wb, w2, "تعليمات");
-    xlsxDownload("students-template.xlsx", wb);
+    var g = A.curGrade(), sh = A.stuSheet([], stuTitle(g));
+    var L = ["تعليمات نموذج الطلاب",
+      "ورقة «الطلاب» هي التي تُستورد. لا تغيّر أسماء الأعمدة ولا ترتيبها.",
+      "نفس الأعمدة وبنفس الترتيب تُستخدم في تصدير الطلاب، فتقدر تصدّر شيت الطلاب، تعدّله في Excel، وتستورده مرة أخرى من غير إعادة تسمية أي عمود.",
+      "السطر الأول عنوان الورقة، والسطر الثاني عناوين الأعمدة، والبيانات تبدأ من السطر الثالث.",
+      "عمود «م» ترقيم فقط، وعمود «نسبة الحضور % (تلقائي)» يُحسب داخل التطبيق؛ العمودان يُهملان عند الاستيراد.",
+      "الاسم إجباري، وباقي الأعمدة اختيارية.",
+      "الأكواد والأرقام (كود الطالب، الرقم القومي، رقم الجلوس، الرقم السري، رقم اللجنة) اكتبها كنص حتى لا تُحذف الأصفار من أولها.",
+      "النوع: ذكر أو أنثى (يُؤخذ من الرقم القومي إن تُرك فارغًا).",
+      "نوع القيد: منتظم أو منتسب أو خدمات.",
+      "غياب ف1 وغياب ف2: عدد أيام الغياب في كل فصل دراسي (أرقام، اختياري). تُحسب نسبة الحضور من أيام الدراسة في الفصلين ومن الحد الأدنى في الإعدادات.",
+      "كود الطالب والرقم القومي ورقم الجلوس لا يتكررون، والسطر المكرر يُتخطى.",
+      "الملف بصيغة xlsx فقط."];
+    var hs = { 0: 24 };
+    L.forEach(function (t, i) { if (i) hs[i] = t.length > 90 ? 30 : 18; });
+    A.xlsxDownload("students-template.xlsx", {
+      sheets: [sh, { name: "تعليمات", cols: [115], rows: L.map(function (t, i) { return [{ v: t, s: i ? "note" : "lab" }]; }), h: hs, landscape: false, header: "تعليمات الاستيراد والتصدير" }]
+    });
   };
   H.impStu = function () {
-    var dlg = A.modal('<h3>استيراد الطلاب إلى ' + esc(A.curGrade().name) + '</h3><p>اختر ملف Excel بصيغة <b>xlsx</b>. السطر الأول عناوين الأعمدة: ' + COLS.join(" - ") + '. يمكن ترتيب الأعمدة بأي شكل ويُتعرف عليها بالعنوان. حمّل النموذج الجاهز من زر «تحميل نموذج الاستيراد».</p><input type="file" id="impFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><p id="impRes" class="muted"></p>');
+    var dlg = A.modal('<h3>استيراد الطلاب إلى ' + esc(A.curGrade().name) + '</h3><p>اختر ملف Excel بصيغة <b>xlsx</b>. يُقرأ سطر العناوين تلقائيًا، ويُتعرَّف على الأعمدة بأسمائها: ' + COLS.join(" - ") + '. نفس الأعمدة وبنفس الترتيب في التصدير والنموذج والاستيراد، فتقدر تصدّر ثم تعدّل ثم تستورد بدون إعادة تسمية. عمودا «م» و«نسبة الحضور (تلقائي)» يُهملان عند الاستيراد.</p><input type="file" id="impFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><p id="impRes" class="muted"></p>');
     $("#impFile", dlg).onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
       if (!window.XLSX) { $("#impRes", dlg).textContent = "مكتبة Excel لم تُحمَّل."; return; }
@@ -399,14 +399,26 @@
         var rows;
         try {
           var wb = XLSX.read(new Uint8Array(r.result), { type: "array" });
-          rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: "" });
+          var shName = wb.SheetNames.filter(function (n) { return /^الطلاب/.test(n); })[0] || wb.SheetNames[0];
+          rows = XLSX.utils.sheet_to_json(wb.Sheets[shName], { header: 1, raw: true, defval: "" });
         } catch (err) { $("#impRes", dlg).textContent = "تعذر قراءة الملف. تأكد أنه ملف xlsx سليم."; return; }
-        var head = (rows[0] || []).map(function (x) { return String(x).trim(); }), idx = {};
-        KEYS.forEach(function (k, i) { var j = head.indexOf(COLS[i]); if (j >= 0) idx[k] = j; });
-        if (idx.name == null) { $("#impRes", dlg).textContent = "لم يوجد عمود «الاسم» في السطر الأول."; return; }
-        var g = A.curGrade(), add = 0, skip = 0, fixed = 0, seats = {}, nids = {}, codes = {};
+        var hdr = -1, head = [];
+        for (var ri = 0; ri < Math.min(rows.length, 12); ri++) {
+          var rr = (rows[ri] || []).map(function (x) { return String(x == null ? "" : x).trim(); });
+          if (rr.indexOf("الاسم") >= 0 || rr.indexOf("اسم الطالب") >= 0) { hdr = ri; head = rr; break; }
+        }
+        if (hdr < 0) { $("#impRes", dlg).textContent = "لم يُعثر على سطر العناوين (عمود «الاسم»). نزّل نموذج الاستيراد واستخدم نفس العناوين."; return; }
+        var idx = {};
+        A.SCHEMA.students.forEach(function (c) {
+          if (c.sys) return;
+          var j = head.indexOf(c.h);
+          if (j < 0 && c.k === "name") j = head.indexOf("اسم الطالب");
+          if (j >= 0) idx[c.k] = j;
+        });
+        if (idx.name == null) { $("#impRes", dlg).textContent = "لم يوجد عمود «الاسم» في سطر العناوين."; return; }
+        var g = A.curGrade(), add = 0, skip = 0, seats = {}, nids = {}, codes = {};
         db.students.forEach(function (s) { if (s.seat) seats[s.seat] = 1; if (s.nid) nids[s.nid] = 1; if (s.code) codes[s.code] = 1; });
-        rows.slice(1).forEach(function (c) {
+        rows.slice(hdr + 1).forEach(function (c) {
           var o = {}; KEYS.forEach(function (k) { o[k] = idx[k] == null ? "" : String(c[idx[k]] == null ? "" : c[idx[k]]).trim(); });
           if (!o.name && !o.nid && !o.code) return;
           ["code", "nid", "seat", "secret", "committee"].forEach(function (k) { o[k] = A.ar2en(o[k]); });
@@ -622,7 +634,7 @@
     var tots = done.map(function (x) { return x.c.pct; });
     var avg = tots.length ? A.r1(tots.reduce(function (a, b) { return a + b; }, 0) / tots.length) : 0;
     var h = '<h2 class="ptitle">النتيجة والإحصاء - ' + esc(g.name) + " - " + A.TERMS[term] + "</h2>";
-    h += '<div class="toolbar"><button data-act="expRes">تصدير النتيجة CSV</button><a class="btn" href="#print">المطبوعات</a></div>';
+    h += '<div class="toolbar"><button data-act="expRes">تصدير النتيجة Excel</button><a class="btn" href="#print">المطبوعات</a></div>';
     h += '<div class="stats"><div class="stat ok"><b>' + A.d(cnt["ناجح"]) + '</b><span>ناجح</span></div>' + (term === "t1" ? '<div class="stat bad"><b>' + A.d(cnt["متعثر"]) + "</b><span>متعثر</span></div>" : '<div class="stat"><b>' + A.d(cnt["دور ثان"]) + '</b><span>دور ثان</span></div><div class="stat bad"><b>' + A.d(cnt["راسب"]) + "</b><span>راسب</span></div>") +
       '<div class="stat bad"><b>' + A.d(cnt["غير مستوفٍ للحضور"] || 0) + '</b><span>غير مستوفٍ للحضور</span></div>' +
       '<div class="stat"><b>' + A.d(cnt["غير مكتمل"]) + '</b><span>غير مكتمل</span></div><div class="stat"><b>' + A.d(avg) + '%</b><span>متوسط النسبة المئوية</span></div><div class="stat"><b>' + A.d(done.length ? A.r1(cnt["ناجح"] / done.length * 100) : 0) + '%</b><span>نسبة النجاح</span></div></div>';
@@ -648,16 +660,33 @@
     return h;
   };
   H.expRes = function () {
-    var g = A.curGrade(), term = db.ui.term, subs = A.subjectsOf(g.id);
-    var head = ["الاسم", "رقم الجلوس"].concat(subs.map(function (s) { return s.name; })).concat(["المجموع", "النهاية العظمى", "النسبة", "التقدير", "أيام الغياب", "نسبة الحضور", "النتيجة"]);
-    var out = [head.map(A.csvCell).join(",")];
-    A.studentsOf(g.id).forEach(function (s) {
-      var c = A.calc(s, term); if (c.na) return;
-      var at = c.att || A.att(s);
-      var row = [s.name, s.seat].concat(c.rows.map(function (r) { return r.t == null ? "" : r.t; })).concat([c.total, c.max, c.pct, c.grade, at.abs, at.pct == null ? "" : at.pct, c.result]);
-      out.push(row.map(A.csvCell).join(","));
+    var g = A.curGrade(), term = db.ui.term, subs = A.subjectsOf(g.id), s = db.settings;
+    var title = "نتيجة " + g.name + " - " + A.TERMS[term] + " - العام " + (s.year || "");
+    var head = ["م", "كود الطالب", "الاسم", "رقم الجلوس", "الفصل"].concat(subs.map(function (x) { return x.name; }))
+      .concat(["المجموع", "النهاية العظمى", "النسبة %", "التقدير", "غياب ف1", "غياب ف2", "نسبة الحضور %", "النتيجة", "ملاحظات"]);
+    var widths = [5, 13, 30, 11, 8].concat(subs.map(function () { return 11; })).concat([10, 12, 10, 11, 9, 9, 15, 30, 34]);
+    var rows = [[{ v: title, s: "title" }], head.map(function (x) { return { v: x, s: "h" }; })];
+    var ranks = term === "r2" ? {} : A.ranks(g.id, term), i = 0;
+    var order = A.studentsOf(g.id).slice().sort(function (a, b) { return (ranks[a.id] || 9999) - (ranks[b.id] || 9999) || A.cmpStudent(a, b); });
+    order.forEach(function (st) {
+      var c = A.calc(st, term); if (c.na) return;
+      var at = c.att || A.att(st);
+      var note = c.fails.length ? "رسوب: " + c.fails.map(function (x) { return x.name; }).join("، ") : (c.missing ? "درجات ناقصة" : (c.result === "ناجح" && c.pct >= 95 ? "متفوق" : ""));
+      if (at.fail) note = (note ? note + " - " : "") + "حضور أقل من " + A.d(at.min) + "%";
+      if (!at.recorded) note = (note ? note + " - " : "") + "غياب غير مسجل";
+      i++;
+      var r = [{ v: i, s: "n" }, { v: st.code || "", s: "t" }, { v: st.name, s: "tx" }, { v: st.seat || "", s: "t" }, { v: st.cls || "", s: "t" }];
+      c.rows.forEach(function (rr) { r.push(rr.t == null ? { v: "", s: "n" } : { v: rr.t, s: "n" }); });
+      r.push({ v: c.total, s: "n" }, { v: c.max, s: "n" }, { v: c.pct, s: "pc" }, { v: c.grade || "", s: "t" });
+      r.push(st.abs1 == null || st.abs1 === "" ? { v: "", s: "n" } : { v: +st.abs1, s: "n" });
+      r.push(st.abs2 == null || st.abs2 === "" ? { v: "", s: "n" } : { v: +st.abs2, s: "n" });
+      r.push(at.recorded && at.pct != null ? { v: at.pct, s: "pc" } : { v: "—", s: "n" });
+      r.push({ v: c.result, s: "b" }, { v: note, s: "tx" });
+      rows.push(r);
     });
-    A.download("results-" + g.name + "-" + term + ".csv", out.join("\r\n"));
+    A.xlsxDownload("results-" + g.name + "-" + term + ".xlsx", {
+      sheets: [{ name: "النتيجة", cols: widths, rows: rows, h: { 0: 26, 1: 34 }, merges: ["A1:" + A.colName(head.length - 1) + "1"], freeze: 2, filterRow: 2, printTitles: 2, landscape: true, header: title }]
+    });
   };
 
   // ---------- checks
