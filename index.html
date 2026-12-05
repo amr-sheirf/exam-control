@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>كنترول المدرسة</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<style id="pageStyle"></style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand"><span class="logo">ك</span><div><b>كنترول المدرسة</b><small>إدارة أعمال الامتحانات</small></div></div>
+    <nav id="nav"></nav>
+  </aside>
+  <div id="main">
+    <header class="top">
+      <button id="burger" aria-label="القائمة">☰</button>
+      <div class="ctxname" id="ctxSchool">كنترول المدرسة</div>
+      <label>الصف <select id="ctxGrade"></select></label>
+      <label>الفترة <select id="ctxTerm"></select></label>
+    </header>
+    <div id="bkBanner" class="banner" hidden>لديك تعديلات غير محفوظة في نسخة احتياطية. <button id="bkGo" class="mini">حفظ نسخة احتياطية</button></div>
+    <section id="content"></section>
+  </div>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toast" class="toast" hidden></div>
+<div id="printArea"></div>
+<script src="core.js"></script>
+<script src="views.js"></script>
+<script src="print.js"></script>
+<script>
+App.boot();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function(){});
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+"use strict";
+(function () {
+  var A = App, $ = A.$, esc = A.esc, db = A.db, V = A.V, H = A.H, state = A.state;
+  var DOCS = [
+    ["control", "شيت الكنترول (كل الطلاب ودرجاتهم)", "L"],
+    ["cert", "شهادات درجات الطلاب (بيان درجات)", "P"],
+    ["praise", "شهادات تقدير للمتفوقين", "L"],
+    ["seatcards", "بطاقات أرقام الجلوس", "P"],
+    ["committees", "كشوف حضور اللجان", "P"],
+    ["ans", "أغلفة أوراق الإجابة (لكل لجنة)", "P"],
+    ["qcover", "غلاف أوراق الأسئلة", "P"],
+    ["notice", "إخطارات أولياء الأمور بالنتيجة", "P"],
+    ["names", "كشف أسماء الطلاب", "P"],
+    ["absence", "كشف الغياب", "P"],
+    ["second", "كشف طلاب الدور الثاني", "P"],
+    ["general", "كشف النتيجة العامة", "P"]
+  ];
+  state.pdoc = state.pdoc || "";
+  state.ptop = state.ptop || "10";
+  state.psub = state.psub || "";
+  state.pcom = state.pcom || "";
+  state.pstu = state.pstu || "";
+
+  function hdr(title, sub) {
+    var s = db.settings;
+    return '<div class="ph"><div class="pl"><div>' + esc(s.admin) + "</div><div><b>" + esc(s.school) + "</b></div><div>" + esc(s.eduType) + '</div></div><div class="pc">' +
+      (s.logo ? '<img src="' + s.logo + '" alt="">' : "") + "<h2>" + esc(title) + "</h2><div>" + esc(sub || "") + '</div></div><div class="pr"><div>العام الدراسي</div><div><b>' + A.d(esc(s.year)) + "</b></div></div></div>";
+  }
+  function sigs() {
+    var s = db.settings;
+    return '<div class="sigs"><div>مسئول البيانات<br><b>' + esc(s.dataOfficer) + "</b></div><div>رئيس الكنترول<br><b>" + esc(s.controlHead) + "</b></div><div>رئيس اللجنة<br><b>" + esc(s.committeeHead) + "</b></div><div>مدير المدرسة<br><b>" + esc(s.principal) + "</b></div></div>" + (s.footer ? '<div class="pfoot">' + esc(s.footer) + "</div>" : "");
+  }
+  function termTitle(g) { return g.name + " - " + A.TERMS[db.ui.term]; }
+  function chunk(arr, n) { var o = []; for (var i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; }
+  function pageStyle(o) { $("#pageStyle").textContent = "@page{size:A4 " + (o === "L" ? "landscape" : "portrait") + ";margin:10mm}"; }
+
+  var B = {};
+  B.control = function (g) {
+    var term = db.ui.term, subs = A.subjectsOf(g.id), list = A.studentsOf(g.id), ranks = term === "r2" ? {} : A.ranks(g.id, term), pages = chunk(list, 18), h = "";
+    if (!list.length) return "<p>لا يوجد طلاب.</p>";
+    pages.forEach(function (pg, pi) {
+      h += '<section class="pg">' + hdr("شيت الكنترول", termTitle(g)) + '<table class="pt dense"><thead><tr><th rowspan="2" style="width:22px">م</th><th rowspan="2">الاسم</th><th rowspan="2" style="width:38px">الجلوس</th>';
+      subs.forEach(function (s) { h += '<th colspan="' + (term === "r2" ? 1 : 3) + '">' + esc(s.name) + "</th>"; });
+      if (term !== "r2") h += '<th rowspan="2">المجموع</th><th rowspan="2">%</th><th rowspan="2">التقدير</th><th rowspan="2">الترتيب</th>';
+      h += '<th rowspan="2">النتيجة</th></tr><tr>';
+      subs.forEach(function (s) { h += term === "r2" ? "<th>" + A.d(s.a + s.w) + "</th>" : "<th>تقييم " + A.d(s.a) + "</th><th>تحريري " + A.d(s.w) + "</th><th>جملة " + A.d(s.a + s.w) + "</th>"; });
+      h += "</tr></thead><tbody>";
+      pg.forEach(function (st, i) {
+        var c = A.calc(st, term), byId = {}; c.rows.forEach(function (r) { byId[r.sub.id] = r; });
+        h += "<tr><td>" + A.d(pi * 18 + i + 1) + "</td><td class='nm'>" + esc(st.name) + "</td><td>" + A.d(esc(st.seat)) + "</td>";
+        subs.forEach(function (s) {
+          var r = byId[s.id], cl = r && r.pass === false ? ' class="fail"' : "";
+          if (term === "r2") h += "<td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
+          else h += "<td>" + (r && r.a != null ? A.d(r.a) : "") + "</td><td>" + (r && r.w != null ? A.d(r.w) : "") + "</td><td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
+        });
+        if (term !== "r2") h += "<td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "</td><td>" + esc(c.grade) + "</td><td>" + A.d(ranks[st.id] || "") + "</td>";
+        h += "<td>" + esc(c.na ? "" : c.result) + "</td></tr>";
+      });
+      h += "</tbody></table>" + sigs() + "</section>";
+    });
+    return h;
+  };
+  function certOne(g, st, term) {
+    var c = A.calc(st, term), ranks = null;
+    var h = '<section class="pg cert">' + hdr("بيان درجات الطالب", termTitle(g)) +
+      '<div class="idbox"><div>الاسم: <b>' + esc(st.name) + "</b></div><div>رقم الجلوس: <b>" + A.d(esc(st.seat)) + "</b></div><div>الفصل: <b>" + A.d(esc(st.cls)) + "</b></div><div>الرقم القومي: <b>" + A.d(esc(st.nid)) + "</b></div></div>" +
+      '<table class="pt big"><thead><tr><th>المادة</th><th>النهاية العظمى</th>' + (term === "r2" ? "" : "<th>التقييمات</th><th>التحريري</th>") + "<th>الدرجة</th><th>الحالة</th></tr></thead><tbody>";
+    c.rows.forEach(function (r) {
+      h += "<tr><td>" + esc(r.sub.name) + "</td><td>" + A.d(r.max) + "</td>" + (term === "r2" ? "" : "<td>" + (r.a == null ? "" : A.d(r.a)) + "</td><td>" + (r.w == null ? "" : A.d(r.w)) + "</td>") + "<td>" + (r.t == null ? "" : A.d(r.t)) + '</td><td class="' + (r.pass === false ? "fail" : "") + '">' + (r.pass == null ? "" : r.pass ? "ناجح" : "راسب") + "</td></tr>";
+    });
+    h += "</tbody></table>";
+    if (term !== "r2") h += '<div class="idbox"><div>المجموع: <b>' + A.d(c.total) + " / " + A.d(c.max) + "</b></div><div>النسبة: <b>" + A.d(c.pct) + "%</b></div><div>التقدير: <b>" + esc(c.grade) + "</b></div><div>النتيجة: <b>" + esc(c.result) + "</b></div></div>";
+    else h += '<div class="idbox"><div>النتيجة: <b>' + esc(c.result) + "</b></div></div>";
+    return h + sigs() + "</section>";
+  }
+  B.cert = function (g) {
+    var term = db.ui.term, list = A.studentsOf(g.id).filter(function (s) { return !state.pstu || s.id === state.pstu; });
+    var out = "";
+    list.forEach(function (s) { var c = A.calc(s, term); if (c.na) return; out += certOne(g, s, term); });
+    return out || "<p>لا توجد بيانات للطباعة.</p>";
+  };
+  B.praise = function (g) {
+    var term = db.ui.term, n = Math.max(1, parseInt(A.ar2en(state.ptop), 10) || 10);
+    var ranks = A.ranks(g.id, term), list = A.studentsOf(g.id).filter(function (s) { return ranks[s.id] && ranks[s.id] <= n && A.calc(s, term).result === "ناجح"; });
+    list.sort(function (a, b) { return ranks[a.id] - ranks[b.id]; });
+    if (!list.length) return "<p>لا يوجد طلاب مكتملو الدرجات للتقدير.</p>";
+    return list.map(function (s) {
+      var c = A.calc(s, term);
+      return '<section class="pg praise"><div class="frame">' + (db.settings.logo ? '<img class="plogo" src="' + db.settings.logo + '" alt="">' : "") + "<div>" + esc(db.settings.admin) + " - <b>" + esc(db.settings.school) + "</b></div><h1>شهادة تقدير</h1><p>تتقدم إدارة المدرسة بخالص التهنئة للطالب / الطالبة</p><h2>" + esc(s.name) + "</h2><p>" + esc(g.name) + " - " + esc(A.TERMS[term]) + " - العام الدراسي " + A.d(esc(db.settings.year)) + "</p><p>لحصوله على تقدير <b>" + esc(c.grade) + "</b> بنسبة <b>" + A.d(c.pct) + "%</b> وترتيبه <b>" + A.d(ranks[s.id]) + "</b> على الصف. متمنين له دوام التفوق.</p>" + sigs() + "</div></section>";
+    }).join("");
+  };
+  B.seatcards = function (g) {
+    var list = A.studentsOf(g.id).filter(function (s) { return s.seat; });
+    if (!list.length) return "<p>لا توجد أرقام جلوس.</p>";
+    return chunk(list, 8).map(function (pg) {
+      return '<section class="pg"><div class="cards">' + pg.map(function (s) {
+        return '<div class="card8"><div class="ct">' + esc(db.settings.school) + "</div><div>بطاقة رقم الجلوس - " + esc(g.name) + "</div><h3>" + esc(s.name) + '</h3><div class="big-no">' + A.d(esc(s.seat)) + "</div><div>الفصل: " + A.d(esc(s.cls)) + " &nbsp; اللجنة: " + A.d(esc(s.committee || "-")) + "</div><small>" + A.d(esc(db.settings.year)) + "</small></div>";
+      }).join("") + "</div></section>";
+    }).join("");
+  };
+  B.committees = function (g) {
+    var list = A.studentsOf(g.id).filter(function (s) { return s.committee && (!state.pcom || String(s.committee) === state.pcom); });
+    var by = {}; list.forEach(function (s) { (by[s.committee] = by[s.committee] || []).push(s); });
+    var out = "";
+    Object.keys(by).sort(function (a, b) { return a - b; }).forEach(function (no) {
+      var c = db.committees.filter(function (x) { return String(x.no) === no; })[0];
+      chunk(by[no], 25).forEach(function (pg, pi) {
+        out += '<section class="pg">' + hdr("كشف حضور اللجنة رقم " + A.d(no), g.name + (c && c.place ? " - " + c.place : "")) + '<table class="pt big"><thead><tr><th>م</th><th>الاسم</th><th>رقم الجلوس</th><th>توقيع الطالب</th><th>ملاحظات</th></tr></thead><tbody>' +
+          pg.map(function (s, i) { return "<tr><td>" + A.d(pi * 25 + i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td><td></td><td></td></tr>"; }).join("") + "</tbody></table><p>إجمالي طلاب اللجنة: " + A.d(by[no].length) + " &nbsp; الحاضرون: ........ &nbsp; الغائبون: ........</p>" + sigs() + "</section>";
+      });
+    });
+    return out || "<p>لا يوجد طلاب موزعون على لجان.</p>";
+  };
+  B.ans = function (g) {
+    var subs = A.subjectsOf(g.id), sub = subs.filter(function (s) { return s.id === state.psub; })[0] || subs[0];
+    var list = A.studentsOf(g.id), by = {}; list.forEach(function (s) { if (s.committee) (by[s.committee] = by[s.committee] || []).push(s); });
+    var keys = Object.keys(by).filter(function (k) { return !state.pcom || k === state.pcom; }).sort(function (a, b) { return a - b; });
+    if (!sub || !keys.length) return "<p>لا توجد لجان موزعة أو مواد.</p>";
+    return keys.map(function (k) {
+      var seats = by[k].map(function (s) { return parseInt(s.seat, 10); }).filter(function (x) { return !isNaN(x); });
+      return '<section class="pg cover">' + hdr("غلاف أوراق الإجابة", A.TERMS[db.ui.term]) + '<table class="pt big form"><tr><th>المادة</th><td>' + esc(sub.name) + "</td></tr><tr><th>الصف</th><td>" + esc(g.name) + "</td></tr><tr><th>رقم اللجنة</th><td>" + A.d(k) + "</td></tr><tr><th>عدد الطلاب بالكشف</th><td>" + A.d(by[k].length) + "</td></tr><tr><th>أرقام الجلوس من - إلى</th><td>" + (seats.length ? A.d(Math.min.apply(null, seats)) + " - " + A.d(Math.max.apply(null, seats)) : "") + "</td></tr><tr><th>عدد الحاضرين</th><td></td></tr><tr><th>عدد الغائبين</th><td></td></tr><tr><th>عدد الأوراق المسلمة</th><td></td></tr><tr><th>اليوم والتاريخ</th><td></td></tr><tr><th>الملاحظون (أسماء وتوقيعات)</th><td style='height:60px'></td></tr><tr><th>رئيس اللجنة</th><td></td></tr></table></section>";
+    }).join("");
+  };
+  B.qcover = function (g) {
+    var subs = A.subjectsOf(g.id), sel = state.psub ? subs.filter(function (s) { return s.id === state.psub; }) : subs;
+    if (!sel.length) return "<p>لا توجد مواد.</p>";
+    return sel.map(function (s) {
+      return '<section class="pg cover">' + hdr("غلاف أوراق الأسئلة", A.TERMS[db.ui.term]) + '<table class="pt big form"><tr><th>المادة</th><td>' + esc(s.name) + "</td></tr><tr><th>الصف</th><td>" + esc(g.name) + "</td></tr><tr><th>الدرجة الكلية</th><td>" + A.d(s.a + s.w) + " (التحريري " + A.d(s.w) + ")</td></tr><tr><th>عدد الطلاب</th><td>" + A.d(A.studentsOf(g.id).length) + "</td></tr><tr><th>عدد النسخ</th><td></td></tr><tr><th>اليوم والتاريخ</th><td></td></tr><tr><th>زمن الامتحان</th><td></td></tr><tr><th>واضع الامتحان</th><td></td></tr><tr><th>المراجع</th><td></td></tr><tr><th>توقيع رئيس الكنترول</th><td></td></tr></table></section>";
+    }).join("");
+  };
+  B.notice = function (g) {
+    var term = db.ui.term, list = A.studentsOf(g.id).filter(function (s) { return !state.pstu || s.id === state.pstu; }), out = [];
+    list.forEach(function (s) {
+      var c = A.calc(s, term); if (c.na) return;
+      out.push('<div class="notice"><h3>إخطار ولي الأمر - ' + esc(db.settings.school) + "</h3><p>السيد ولي أمر الطالب / الطالبة: <b>" + esc(s.name) + "</b> (" + esc(g.name) + ") رقم الجلوس " + A.d(esc(s.seat)) + "</p><p>نحيطكم علمًا بأن نتيجة " + esc(A.TERMS[term]) + " للعام الدراسي " + A.d(esc(db.settings.year)) + ": <b>" + esc(c.result) + "</b>" + (term !== "r2" && c.complete ? " بمجموع " + A.d(c.total) + " من " + A.d(c.max) + " ونسبة " + A.d(c.pct) + "% وتقدير " + esc(c.grade) : "") + "." + (c.fails.length ? " المواد التي لم يجتزها: " + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "." : "") + "</p><p>برجاء التوقيع بالعلم: ........................</p>" + (db.settings.footer ? "<small>" + esc(db.settings.footer) + "</small>" : "") + "</div>");
+    });
+    return out.length ? chunk(out, 4).map(function (p) { return '<section class="pg">' + p.join("") + "</section>"; }).join("") : "<p>لا توجد بيانات.</p>";
+  };
+  function listDoc(title, g, rows, cols) {
+    if (!rows.length) return "<p>لا توجد بيانات.</p>";
+    return chunk(rows, 28).map(function (pg, pi) {
+      return '<section class="pg">' + hdr(title, termTitle(g)) + '<table class="pt big"><thead><tr><th>م</th>' + cols.map(function (c) { return "<th>" + c[0] + "</th>"; }).join("") + "</tr></thead><tbody>" +
+        pg.map(function (r, i) { return "<tr><td>" + A.d(pi * 28 + i + 1) + "</td>" + cols.map(function (c) { return "<td" + (c[2] ? ' class="nm"' : "") + ">" + c[1](r) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>" + (pi === Math.ceil(rows.length / 28) - 1 ? sigs() : "") + "</section>";
+    }).join("");
+  }
+  B.names = function (g) {
+    return listDoc("كشف أسماء طلاب " + g.name, g, A.studentsOf(g.id), [["الاسم", function (s) { return esc(s.name); }, 1], ["الفصل", function (s) { return A.d(esc(s.cls)); }], ["رقم الجلوس", function (s) { return A.d(esc(s.seat)); }], ["اللجنة", function (s) { return A.d(esc(s.committee)); }], ["حالة القيد", function (s) { return esc(s.status); }]]);
+  };
+  B.absence = function (g) {
+    return listDoc("كشف الغياب", g, A.studentsOf(g.id).filter(function (s) { return s.absent; }), [["الاسم", function (s) { return esc(s.name); }, 1], ["الفصل", function (s) { return A.d(esc(s.cls)); }], ["رقم الجلوس", function (s) { return A.d(esc(s.seat)); }], ["اللجنة", function (s) { return A.d(esc(s.committee)); }]]);
+  };
+  B.second = function (g) {
+    var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, "yr") }; }).filter(function (x) { return x.c.result === "دور ثان"; });
+    return listDoc("كشف طلاب الدور الثاني", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المواد المطلوب امتحانها", function (x) { return esc(x.c.fails.map(function (f) { return f.name; }).join("، ")); }]]);
+  };
+  B.general = function (g) {
+    var term = db.ui.term, ranks = term === "r2" ? {} : A.ranks(g.id, term);
+    var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, term) }; }).filter(function (x) { return !x.c.na; });
+    return listDoc("كشف النتيجة العامة", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المجموع", function (x) { return A.d(x.c.total); }], ["%", function (x) { return A.d(x.c.pct); }], ["التقدير", function (x) { return esc(x.c.grade); }], ["الترتيب", function (x) { return A.d(ranks[x.s.id] || ""); }], ["النتيجة", function (x) { return esc(x.c.result); }]]);
+  };
+
+  V.print = function () {
+    var g = A.curGrade();
+    if (!g) return '<h2 class="ptitle">المطبوعات والتقارير</h2><div class="card warn">اختر المرحلة الدراسية أولًا من "بيانات المدرسة".</div>';
+    var subs = A.subjectsOf(g.id);
+    var h = '<h2 class="ptitle">المطبوعات والتقارير - ' + esc(g.name) + " - " + A.TERMS[db.ui.term] + '</h2><div class="docs">' + DOCS.map(function (d) {
+      return '<button data-act="pdoc" data-d="' + d[0] + '" class="' + (state.pdoc === d[0] ? "on" : "") + '">' + d[1] + "</button>";
+    }).join("") + "</div>";
+    h += '<div class="bar"><label>مادة<select id="psub">' + A.opt(subs.map(function (s) { return { v: s.id, l: s.name }; }), state.psub, "الكل / الأولى") + '</select></label><label>لجنة<select id="pcom">' + A.opt(db.committees.map(function (c) { return { v: String(c.no), l: "لجنة " + c.no }; }), state.pcom, "كل اللجان") + '</select></label><label>طالب<select id="pstu">' + A.opt(A.studentsOf(g.id).map(function (s) { return { v: s.id, l: s.name }; }), state.pstu, "كل الطلاب") + '</select></label><label>عدد المتفوقين<input id="ptop" value="' + esc(state.ptop) + '" style="width:70px"></label><button class="primary" data-act="doPrint">طباعة</button></div>';
+    h += '<div id="pv" class="preview">' + (state.pdoc ? "" : '<p class="empty">اختر المطبوع من الأزرار بالأعلى لمعاينته.</p>') + "</div>";
+    return h;
+  };
+  V.print_after = function () { if (state.pdoc) gen(); };
+  function gen() {
+    var g = A.curGrade(), d = DOCS.filter(function (x) { return x[0] === state.pdoc; })[0];
+    if (!d || !g) return;
+    pageStyle(d[2]);
+    $("#pv").innerHTML = B[d[0]](g);
+  }
+  H.pdoc = function (el) { state.pdoc = el.dataset.d; A.render(); };
+  H.printMarks = function () { state.pdoc = "control"; location.hash = "#print"; if ((location.hash || "") === "#print") A.render(); };
+  H.doPrint = function () {
+    if (!state.pdoc) { A.toast("اختر المطبوع أولًا"); return; }
+    gen(); $("#printArea").innerHTML = $("#pv").innerHTML;
+    window.print();
+  };
+  document.addEventListener("change", function (e) {
+    var t = e.target, map = { psub: "psub", pcom: "pcom", pstu: "pstu", ptop: "ptop" };
+    if (map[t.id]) { state[map[t.id]] = t.value; if (state.pdoc) gen(); }
+  });
+})();

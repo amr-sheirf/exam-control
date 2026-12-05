@@ -1,0 +1,300 @@
+"use strict";
+var App = window.App = {};
+(function () {
+  var KEY = "exam-control-v2", OLD = "exam-control-v1";
+  var AR = "٠١٢٣٤٥٦٧٨٩";
+
+  App.$ = function (s, r) { return (r || document).querySelector(s); };
+  App.$$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  App.esc = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+  App.uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); };
+  App.ar2en = function (s) {
+    return String(s == null ? "" : s).replace(/[٠-٩]/g, function (d) { return d.charCodeAt(0) - 1632; })
+      .replace(/[۰-۹]/g, function (d) { return d.charCodeAt(0) - 1776; }).trim();
+  };
+  // digits for display (settings: Arabic-Indic digits)
+  App.d = function (v) {
+    var s = String(v == null ? "" : v);
+    return App.db.settings.indic ? s.replace(/\d/g, function (x) { return AR[+x]; }) : s;
+  };
+  // number input: returns undefined (invalid), null (empty), "غ" (absent) or a number
+  App.num = function (v) {
+    v = App.ar2en(v).replace(/[٫,]/g, ".");
+    if (v === "") return null;
+    if (v === "غ" || v === "غائب") return "غ";
+    if (!/^\d+(\.\d+)?$/.test(v)) return undefined;
+    return parseFloat(v);
+  };
+  App.r1 = function (n) { return Math.round(n * 100) / 100; };
+
+  App.STAGES = {
+    kg: { name: "رياض الأطفال", grades: ["المستوى الأول KG1", "المستوى الثاني KG2"],
+      subs: [["اللغة العربية", 20, 30], ["اللغة الإنجليزية", 20, 30], ["الرياضيات", 20, 30], ["الأنشطة والمهارات", 20, 30]] },
+    primary: { name: "المرحلة الابتدائية",
+      grades: ["الصف الأول الابتدائي", "الصف الثاني الابتدائي", "الصف الثالث الابتدائي", "الصف الرابع الابتدائي", "الصف الخامس الابتدائي", "الصف السادس الابتدائي"],
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 20, 30], ["الدراسات الاجتماعية", 20, 30], ["التربية الدينية", 20, 30, 1, 1], ["الحاسب الآلي", 10, 20, 0, 0]] },
+    prep: { name: "المرحلة الإعدادية",
+      grades: ["الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي"],
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 20, 30, 1, 1], ["الحاسب الآلي", 10, 20, 0, 0]] },
+    secondary: { name: "المرحلة الثانوية",
+      grades: ["الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي"],
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["اللغة الأجنبية الثانية", 20, 30], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 20, 30, 0, 0]] }
+  };
+  App.EDU_TYPES = ["مدارس رسمية", "مدارس رسمية لغات", "مدارس رسمية متميزة لغات", "مدارس خاصة", "مدارس دولية", "تعليم فني", "مدارس تجريبية"];
+  App.SCALE = [{ min: 85, label: "ممتاز" }, { min: 75, label: "جيد جدًا" }, { min: 65, label: "جيد" }, { min: 50, label: "مقبول" }, { min: 0, label: "ضعيف" }];
+  App.TERMS = { t1: "الفصل الدراسي الأول", t2: "الفصل الدراسي الثاني", yr: "المجموع السنوي", r2: "الدور الثاني" };
+
+  function blank() {
+    return {
+      v: 2,
+      settings: { admin: "", school: "", eduType: App.EDU_TYPES[0], stage: "", dataOfficer: "", controlHead: "", committeeHead: "", principal: "", year: "2026 / 2027", footer: "", logo: "", indic: false, passPct: 50, maxFails: 2, scale: JSON.parse(JSON.stringify(App.SCALE)), seatDigits: 5 },
+      grades: [], subjects: [], students: [], committees: [], marks: { t1: {}, t2: {}, r2: {} },
+      ui: { grade: "", term: "t1", mode: "w", lastBackup: 0, dirty: 0 }
+    };
+  }
+  App.blank = blank;
+
+  function load() {
+    var raw = null, d = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
+    if (raw && raw.v === 2) d = raw;
+    else {
+      d = blank();
+      try {
+        var old = JSON.parse(localStorage.getItem(OLD));
+        if (old && Array.isArray(old.students) && old.students.length) {
+          d.students = old.students;
+          d.migrated = true;
+        }
+      } catch (e) { }
+    }
+    var b = blank();
+    Object.keys(b).forEach(function (k) { if (d[k] == null) d[k] = b[k]; });
+    Object.keys(b.settings).forEach(function (k) { if (d.settings[k] == null) d.settings[k] = b.settings[k]; });
+    Object.keys(b.ui).forEach(function (k) { if (d.ui[k] == null) d.ui[k] = b.ui[k]; });
+    ["t1", "t2", "r2"].forEach(function (t) { if (!d.marks[t]) d.marks[t] = {}; });
+    return d;
+  }
+  App.db = load();
+  App.migratedFix = function () {
+    var db = App.db;
+    if (db.migrated) {
+      delete db.migrated;
+      if (db.grades.length) db.students.forEach(function (s) { if (!s.gradeId) s.gradeId = db.grades[0].id; });
+    }
+  };
+
+  App.save = function (silent) {
+    if (!silent) App.db.ui.dirty = (App.db.ui.dirty || 0) + 1;
+    try { localStorage.setItem(KEY, JSON.stringify(App.db)); return true; }
+    catch (e) { App.toast("تعذر الحفظ: مساحة التخزين ممتلئة. خذ نسخة احتياطية الآن."); return false; }
+  };
+  App.toast = function (m) {
+    var t = App.$("#toast"); t.textContent = m; t.hidden = false;
+    clearTimeout(App.toast.h); App.toast.h = setTimeout(function () { t.hidden = true; }, 2800);
+  };
+
+  // ---- lookups
+  App.grade = function (id) { return App.db.grades.filter(function (g) { return g.id === id; })[0]; };
+  App.curGrade = function () {
+    var db = App.db, g = App.grade(db.ui.grade);
+    if (!g && db.grades.length) { g = db.grades[0]; db.ui.grade = g.id; }
+    return g || null;
+  };
+  App.subjectsOf = function (gid) { return App.db.subjects.filter(function (s) { return s.gradeId === gid; }); };
+  App.studentsOf = function (gid) {
+    return App.db.students.filter(function (s) { return s.gradeId === gid; }).sort(App.cmpStudent);
+  };
+  App.cmpStudent = function (a, b) {
+    var sa = parseInt(a.seat, 10), sb = parseInt(b.seat, 10);
+    if (isNaN(sa) && isNaN(sb)) return (a.name || "").localeCompare(b.name || "", "ar");
+    if (isNaN(sa)) return 1; if (isNaN(sb)) return -1; return sa - sb;
+  };
+  App.student = function (id) { return App.db.students.filter(function (s) { return s.id === id; })[0]; };
+
+  App.seedStage = function (stage, keepStudents) {
+    var db = App.db, st = App.STAGES[stage];
+    if (!st) return;
+    db.settings.stage = stage;
+    var oldGrades = db.grades.slice();
+    db.grades = st.grades.map(function (n, i) { return { id: "g" + (i + 1), name: n }; });
+    db.subjects = [];
+    db.grades.forEach(function (g) { App.addDefaultSubjects(g.id, stage); });
+    if (!keepStudents) { db.students = []; db.marks = { t1: {}, t2: {}, r2: {} }; db.committees = []; }
+    else db.students.forEach(function (s) { if (!App.grade(s.gradeId)) s.gradeId = db.grades[0].id; });
+    db.ui.grade = db.grades[0].id;
+  };
+  App.addDefaultSubjects = function (gid, stage) {
+    var st = App.STAGES[stage || App.db.settings.stage]; if (!st) return;
+    st.subs.forEach(function (x) {
+      App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
+    });
+  };
+
+  // ---- marks and results
+  function mk(term, sid, subId) {
+    var t = App.db.marks[term]; return (t && t[sid] && t[sid][subId]) || {};
+  }
+  App.getMark = mk;
+  App.setMark = function (term, sid, subId, field, val) {
+    var t = App.db.marks[term]; if (!t[sid]) t[sid] = {}; if (!t[sid][subId]) t[sid][subId] = {};
+    if (val == null) delete t[sid][subId][field]; else t[sid][subId][field] = val;
+  };
+  function sv(x) { return x === "غ" ? 0 : x; }
+  function gradeLabel(pct) {
+    var sc = App.db.settings.scale.slice().sort(function (a, b) { return b.min - a.min; });
+    for (var i = 0; i < sc.length; i++) if (pct + 1e-9 >= sc[i].min) return sc[i].label;
+    return sc.length ? sc[sc.length - 1].label : "";
+  }
+  App.gradeLabel = gradeLabel;
+
+  App.calc = function (st, term) {
+    var db = App.db, subs = App.subjectsOf(st.gradeId), pp = db.settings.passPct / 100;
+    if (term === "r2") return calcR2(st, subs, pp);
+    var terms = term === "yr" ? ["t1", "t2"] : [term];
+    var rows = [], total = 0, max = 0, missing = 0, fails = [];
+    subs.forEach(function (s) {
+      var a = null, w = null, abs = false, any = false;
+      terms.forEach(function (tm) {
+        var m = mk(tm, st.id, s.id);
+        if (s.a > 0) { if (m.a == null) missing++; else { a = (a || 0) + sv(m.a); any = true; if (m.a === "غ") abs = true; } }
+        if (s.w > 0) { if (m.w == null) missing++; else { w = (w || 0) + sv(m.w); any = true; if (m.w === "غ") abs = true; } }
+      });
+      var smax = (s.a + s.w) * terms.length, t = any ? (a || 0) + (w || 0) : null;
+      var pass = t == null ? null : t + 1e-9 >= smax * pp;
+      rows.push({ sub: s, a: a, w: w, t: t, max: smax, pass: pass, abs: abs });
+      if (s.inTotal) { total += t || 0; max += smax; }
+      if (s.mustPass && pass === false) fails.push(s);
+    });
+    var pct = max ? total / max * 100 : 0, res;
+    if (st.absent) res = "غائب";
+    else if (missing) res = "غير مكتمل";
+    else if (term === "t1") res = fails.length ? "متعثر" : "ناجح";
+    else res = !fails.length ? "ناجح" : (fails.length <= db.settings.maxFails ? "دور ثان" : "راسب");
+    return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing };
+  };
+  function calcR2(st, subs, pp) {
+    var yr = App.calc(st, "yr");
+    if (yr.result !== "دور ثان") return { rows: [], total: 0, max: 0, pct: 0, grade: "", fails: [], missing: 0, result: "—", complete: true, na: true };
+    var rows = [], missing = 0, fails = [];
+    yr.fails.forEach(function (s) {
+      var m = mk("r2", st.id, s.id), smax = s.a + s.w, t = null;
+      if (m.w != null || m.a != null) t = sv(m.a || 0) + sv(m.w || 0);
+      else missing++;
+      var pass = t == null ? null : t + 1e-9 >= smax * pp;
+      rows.push({ sub: s, a: m.a == null ? null : m.a, w: m.w == null ? null : m.w, t: t, max: smax, pass: pass });
+      if (pass === false) fails.push(s);
+    });
+    return { rows: rows, total: 0, max: 0, pct: 0, grade: "", fails: fails, missing: missing, result: missing ? "غير مكتمل" : (fails.length ? "راسب" : "ناجح"), complete: !missing };
+  }
+  App.ranks = function (gid, term) {
+    var list = App.studentsOf(gid).map(function (s) { return { s: s, c: App.calc(s, term) }; })
+      .filter(function (x) { return x.c.complete && !x.c.na && !x.s.absent; });
+    list.sort(function (a, b) { return b.c.total - a.c.total; });
+    var map = {}, r = 0, prev = null;
+    list.forEach(function (x, i) { if (prev === null || x.c.total !== prev) { r = i + 1; prev = x.c.total; } map[x.s.id] = r; });
+    return map;
+  };
+
+  // ---- national ID helpers
+  App.nidInfo = function (nid) {
+    if (!/^\d{14}$/.test(nid || "")) return null;
+    var c = nid[0], yy = nid.slice(1, 3), mm = nid.slice(3, 5), dd = nid.slice(5, 7);
+    var year = (c === "2" ? 1900 : c === "3" ? 2000 : 0) + parseInt(yy, 10);
+    if (!year || +mm < 1 || +mm > 12 || +dd < 1 || +dd > 31) return null;
+    return { birth: year + "-" + mm + "-" + dd, gender: parseInt(nid[12], 10) % 2 ? "ذكر" : "أنثى" };
+  };
+
+  // ---- generic modal form
+  App.openForm = function (title, fields, vals, onSave, validate) {
+    var dlg = App.$("#dlg"), h = '<form id="gform"><h2>' + App.esc(title) + '</h2><div class="grid">';
+    fields.forEach(function (f) {
+      var v = vals[f.k] == null ? "" : vals[f.k];
+      h += '<label class="' + (f.full ? "full " : "") + (f.type === "check" ? "chk" : "") + '">';
+      if (f.type === "check") h += '<input type="checkbox" name="' + f.k + '"' + (v ? " checked" : "") + '> ' + App.esc(f.label);
+      else if (f.type === "select") {
+        h += App.esc(f.label) + '<select name="' + f.k + '">' + f.opts.map(function (o) {
+          var ov = typeof o === "object" ? o.v : o, ol = typeof o === "object" ? o.l : o;
+          return '<option value="' + App.esc(ov) + '"' + (String(ov) === String(v) ? " selected" : "") + '>' + App.esc(ol) + '</option>';
+        }).join("") + '</select>';
+      } else if (f.type === "textarea") h += App.esc(f.label) + '<textarea name="' + f.k + '" rows="3">' + App.esc(v) + '</textarea>';
+      else h += App.esc(f.label) + '<input name="' + f.k + '" type="' + (f.type || "text") + '" value="' + App.esc(v) + '"' + (f.req ? " required" : "") + (f.ph ? ' placeholder="' + App.esc(f.ph) + '"' : "") + (f.max ? ' maxlength="' + f.max + '"' : "") + (f.inputmode ? ' inputmode="' + f.inputmode + '"' : "") + '>';
+      h += "</label>";
+    });
+    h += '</div><p id="gerr" class="err" hidden></p><div class="actions"><button class="primary" type="submit">حفظ</button><button type="button" id="gcancel">إلغاء</button></div></form>';
+    dlg.innerHTML = h;
+    var form = App.$("#gform", dlg);
+    App.$("#gcancel", dlg).onclick = function () { dlg.close(); };
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var o = {};
+      fields.forEach(function (f) {
+        var el = form.elements[f.k];
+        o[f.k] = f.type === "check" ? el.checked : (f.type === "number" || f.digits ? App.ar2en(el.value) : el.value.trim());
+      });
+      var err = validate ? validate(o) : "";
+      if (err) { var p = App.$("#gerr", dlg); p.textContent = err; p.hidden = false; return; }
+      onSave(o); dlg.close();
+    };
+    dlg.showModal();
+    var first = form.querySelector("input,select,textarea"); if (first) first.focus();
+  };
+  App.modal = function (html) {
+    var dlg = App.$("#dlg"); dlg.innerHTML = '<div class="mbody">' + html + '<div class="actions"><button type="button" id="mclose">إغلاق</button></div></div>';
+    App.$("#mclose", dlg).onclick = function () { dlg.close(); };
+    dlg.showModal(); return dlg;
+  };
+  App.confirm = function (msg) { return window.confirm(msg); };
+
+  // ---- undo/redo for marks
+  var undoS = [], redoS = [];
+  App.snap = function () { undoS.push(JSON.stringify(App.db.marks)); if (undoS.length > 60) undoS.shift(); redoS = []; };
+  App.undo = function () { if (!undoS.length) return false; redoS.push(JSON.stringify(App.db.marks)); App.db.marks = JSON.parse(undoS.pop()); App.save(); return true; };
+  App.redo = function () { if (!redoS.length) return false; undoS.push(JSON.stringify(App.db.marks)); App.db.marks = JSON.parse(redoS.pop()); App.save(); return true; };
+  App.canUndo = function () { return undoS.length > 0; };
+  App.canRedo = function () { return redoS.length > 0; };
+
+  // ---- data checks
+  App.checks = function () {
+    var db = App.db, out = [], seats = {}, secrets = {}, nids = {};
+    function add(cat, st, msg) { out.push({ cat: cat, id: st ? st.id : "", name: st ? st.name : "", msg: msg }); }
+    db.students.forEach(function (s) {
+      if (s.seat) (seats[s.seat] = seats[s.seat] || []).push(s);
+      if (s.secret) (secrets[s.secret] = secrets[s.secret] || []).push(s);
+      if (s.nid) (nids[s.nid] = nids[s.nid] || []).push(s);
+    });
+    [[seats, "تكرار", "رقم الجلوس مكرر "], [secrets, "تكرار", "الرقم السري مكرر "], [nids, "تكرار", "الرقم القومي مكرر "]].forEach(function (p) {
+      Object.keys(p[0]).forEach(function (k) { if (p[0][k].length > 1) p[0][k].forEach(function (s) { add(p[1], s, p[2] + "(" + k + ")"); }); });
+    });
+    db.students.forEach(function (s) {
+      if (!s.name) add("ناقص", s, "الاسم فارغ");
+      else if (s.name.split(/\s+/).length < 3) add("ناقص", s, "الاسم أقل من ثلاثة مقاطع");
+      if (!s.nid) add("ناقص", s, "الرقم القومي ناقص");
+      else if (!App.nidInfo(s.nid)) add("خطأ", s, "الرقم القومي غير صحيح");
+      else { var inf = App.nidInfo(s.nid); if (inf.gender !== s.gender) add("خطأ", s, "النوع لا يطابق الرقم القومي"); }
+      if (!s.cls) add("ناقص", s, "الفصل غير محدد");
+      if (!s.seat) add("ناقص", s, "رقم الجلوس غير محدد");
+      if (!s.secret) add("ناقص", s, "الرقم السري غير محدد");
+      if (!s.committee) add("ناقص", s, "رقم اللجنة غير محدد");
+    });
+    db.committees.forEach(function (c) {
+      var n = db.students.filter(function (s) { return String(s.committee) === String(c.no); }).length;
+      if (n > c.cap) out.push({ cat: "خطأ", id: "", name: "لجنة " + c.no, msg: "عدد الطلاب (" + n + ") أكبر من سعة اللجنة (" + c.cap + ")" });
+    });
+    db.grades.forEach(function (g) {
+      var subs = App.subjectsOf(g.id);
+      if (!subs.length) out.push({ cat: "خطأ", id: "", name: g.name, msg: "لا توجد مواد دراسية لهذا الصف" });
+      App.studentsOf(g.id).forEach(function (s) {
+        ["t1", "t2"].forEach(function (tm) {
+          var c = App.calc(s, tm);
+          if (c.missing && c.missing < subs.length * 2 && Object.keys(db.marks[tm][s.id] || {}).length) add("درجات", s, "درجات ناقصة في " + App.TERMS[tm] + " (" + c.missing + " خانة)");
+        });
+      });
+    });
+    return out;
+  };
+})();
