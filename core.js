@@ -33,16 +33,16 @@ var App = window.App = {};
 
   App.STAGES = {
     kg: { name: "رياض الأطفال", grades: ["المستوى الأول KG1", "المستوى الثاني KG2"],
-      subs: [["اللغة العربية", 20, 30], ["اللغة الإنجليزية", 20, 30], ["الرياضيات", 20, 30], ["الأنشطة والمهارات", 20, 30]] },
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["الأنشطة والمهارات", 40, 60]] },
     primary: { name: "المرحلة الابتدائية",
       grades: ["الصف الأول الابتدائي", "الصف الثاني الابتدائي", "الصف الثالث الابتدائي", "الصف الرابع الابتدائي", "الصف الخامس الابتدائي", "الصف السادس الابتدائي"],
-      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 20, 30], ["الدراسات الاجتماعية", 20, 30], ["التربية الدينية", 20, 30, 1, 1], ["الحاسب الآلي", 10, 20, 0, 0]] },
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 40, 60, 1, 1], ["الحاسب الآلي", 34, 66, 0, 0]] },
     prep: { name: "المرحلة الإعدادية",
       grades: ["الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي"],
-      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 20, 30, 1, 1], ["الحاسب الآلي", 10, 20, 0, 0]] },
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 40, 60, 1, 1], ["الحاسب الآلي", 34, 66, 0, 0]] },
     secondary: { name: "المرحلة الثانوية",
       grades: ["الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي"],
-      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["اللغة الأجنبية الثانية", 20, 30], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 20, 30, 0, 0]] }
+      subs: [["اللغة العربية", 40, 60], ["اللغة الإنجليزية", 40, 60], ["اللغة الأجنبية الثانية", 40, 60], ["الرياضيات", 40, 60], ["العلوم", 40, 60], ["الدراسات الاجتماعية", 40, 60], ["التربية الدينية", 40, 60, 0, 0]] }
   };
   App.EDU_TYPES = ["مدارس رسمية", "مدارس رسمية لغات", "مدارس رسمية متميزة لغات", "مدارس خاصة", "مدارس دولية", "تعليم فني", "مدارس تجريبية"];
   App.STATUSES = ["مستجد", "منقول", "معيد", "منقطع"];
@@ -52,7 +52,7 @@ var App = window.App = {};
   function blank() {
     return {
       v: 2,
-      settings: { admin: "", school: "", eduType: App.EDU_TYPES[0], stage: "", dataOfficer: "", controlHead: "", committeeHead: "", principal: "", year: "2026 / 2027", footer: "", logo: "", indic: false, passPct: 50, maxFails: 2, scale: JSON.parse(JSON.stringify(App.SCALE)), seatDigits: 5 },
+      settings: { directorate: "", admin: "", school: "", eduType: App.EDU_TYPES[0], stage: "", dataOfficer: "", controlHead: "", committeeHead: "", principal: "", year: "2026 / 2027", footer: "", logo: "", indic: false, passPct: 50, maxFails: 2, scale: JSON.parse(JSON.stringify(App.SCALE)), seatDigits: 5 },
       grades: [], subjects: [], students: [], committees: [], marks: { t1: {}, t2: {}, r2: {} },
       ui: { grade: "", term: "t1", mode: "w", lastBackup: 0, dirty: 0 }
     };
@@ -78,8 +78,31 @@ var App = window.App = {};
     Object.keys(b.settings).forEach(function (k) { if (d.settings[k] == null) d.settings[k] = b.settings[k]; });
     Object.keys(b.ui).forEach(function (k) { if (d.ui[k] == null) d.ui[k] = b.ui[k]; });
     ["t1", "t2", "r2"].forEach(function (t) { if (!d.marks[t]) d.marks[t] = {}; });
+    var nn = App.normalizeMax(d); if (nn) d._norm = nn;
     return d;
   }
+  // every subject's maximum is 100: rescale subjects, minimums and recorded marks built on another maximum
+  App.MAXSUB = 100;
+  App.normalizeMax = function (d) {
+    var n = 0;
+    (d.subjects || []).forEach(function (s) {
+      var a = +s.a || 0, w = +s.w || 0, tot = a + w;
+      if (tot === App.MAXSUB) return;
+      var k = tot > 0 ? App.MAXSUB / tot : 0;
+      s.a = tot > 0 ? Math.round(a * k) : 40;
+      s.w = App.MAXSUB - s.a;
+      if (s.min != null && s.min !== "" && !isNaN(s.min)) s.min = Math.min(App.MAXSUB, Math.round(+s.min * k));
+      if (k) ["t1", "t2", "r2"].forEach(function (tm) {
+        var m = d.marks && d.marks[tm]; if (!m) return;
+        Object.keys(m).forEach(function (sid) {
+          var cell = m[sid] && m[sid][s.id]; if (!cell) return;
+          ["a", "w"].forEach(function (f) { if (cell[f] != null && cell[f] !== "غ" && !isNaN(cell[f])) cell[f] = Math.round(+cell[f] * k); });
+        });
+      });
+      n++;
+    });
+    return n;
+  };
   App.db = load();
   App.migratedFix = function () {
     var db = App.db;

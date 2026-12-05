@@ -3,7 +3,7 @@
   var A = App, $ = A.$, esc = A.esc, db = A.db, V = A.V, H = A.H, state = A.state;
   var DOCS = [
     ["control", "شيت الكنترول (كل الطلاب ودرجاتهم)", "L"],
-    ["cert", "شهادات درجات الطلاب (بيان درجات)", "P"],
+    ["cert", "شهادات درجات الطلاب (بيان درجات)", "P", 0],
     ["praise", "شهادات تقدير للمتفوقين", "L"],
     ["seatcards", "بطاقات أرقام الجلوس", "P"],
     ["committees", "كشوف حضور اللجان", "P"],
@@ -32,7 +32,7 @@
   }
   function termTitle(g) { return g.name + " - " + A.TERMS[db.ui.term]; }
   function chunk(arr, n) { var o = []; for (var i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; }
-  function pageStyle(o) { $("#pageStyle").textContent = "@page{size:A4 " + (o === "L" ? "landscape" : "portrait") + ";margin:10mm}"; }
+  function pageStyle(o, m) { $("#pageStyle").textContent = "@page{size:A4 " + (o === "L" ? "landscape" : "portrait") + ";margin:" + (m == null ? 10 : m) + "mm}"; }
 
   var B = {};
   B.control = function (g) {
@@ -60,18 +60,56 @@
     });
     return h;
   };
+  function certHead(term) {
+    var s = db.settings;
+    var h = '<div class="cx-head"><div class="cx-hr"><div>جمهورية مصر العربية</div><div>وزارة التربية والتعليم والتعليم الفني</div>';
+    if (s.directorate) h += "<div>" + esc(s.directorate) + "</div>";
+    if (s.admin) h += "<div>" + esc(s.admin) + "</div>";
+    h += '<div class="cx-school">' + esc(s.school || "") + "</div></div>";
+    h += '<div class="cx-hc"><div class="cx-logo">' + (s.logo ? '<img src="' + s.logo + '" alt="">' : "ك") + '</div><div class="cx-cap">كنترول المدرسة</div></div>';
+    h += '<div class="cx-hl"><div class="cx-pill">شهادة درجات وبيان نجاح</div><div>العام الدراسي: ' + A.d(esc(s.year)) + "</div><div>" + esc(A.TERMS[term]) + "</div></div>";
+    return h + '</div><div class="cx-rule"></div>';
+  }
   function certOne(g, st, term) {
-    var c = A.calc(st, term), ranks = null;
-    var h = '<section class="pg cert">' + hdr("بيان درجات الطالب", termTitle(g)) +
-      '<div class="idbox"><div>الاسم: <b>' + esc(st.name) + "</b></div><div>رقم الجلوس: <b>" + A.d(esc(st.seat)) + "</b></div><div>الفصل: <b>" + A.d(esc(st.cls)) + "</b></div><div>الرقم القومي: <b>" + A.d(esc(st.nid)) + "</b></div></div>" +
-      '<table class="pt big"><thead><tr><th>المادة</th><th>النهاية العظمى</th>' + (term === "r2" ? "" : "<th>التقييمات</th><th>التحريري</th>") + "<th>الدرجة</th><th>الحالة</th></tr></thead><tbody>";
+    var c = A.calc(st, term), s = db.settings, times = term === "yr" ? 2 : 1;
+    var h = '<section class="pg certx"><div class="cx-inner">' +
+      '<span class="cnr c1"></span><span class="cnr c2"></span><span class="cnr c3"></span><span class="cnr c4"></span>' +
+      certHead(term) +
+      '<h1 class="cx-title">شهادة درجات وبيان نجاح طالب</h1><div class="cx-underline"></div>' +
+      '<div class="cx-grade">' + esc(g.name) + "</div>" +
+      (term === "r2" ? '<div class="cx-sub">نتيجة امتحان الدور الثاني في المواد التي لم يجتزها الطالب</div>' : "") +
+      '<table class="cx-info"><tr><th>اسم الطالب</th><td>' + esc(st.name) + '</td><th>رقم الجلوس</th><td>' + A.d(esc(st.seat)) + "</td></tr>" +
+      "<tr><th>الفصل</th><td>" + A.d(esc(st.cls)) + "</td><th>الرقم السري</th><td>" + A.d(esc(st.secret)) + "</td></tr></table>" +
+      '<table class="cx-tab"><thead><tr><th>المادة الدراسية</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>درجة الطالب</th><th>التقدير / الحالة</th></tr></thead><tbody>';
+    var minSum = 0, minAll = true;
     c.rows.forEach(function (r) {
-      h += "<tr><td>" + esc(r.sub.name) + "</td><td>" + A.d(r.max) + "</td>" + (term === "r2" ? "" : "<td>" + (r.a == null ? "" : A.d(r.a)) + "</td><td>" + (r.w == null ? "" : A.d(r.w)) + "</td>") + "<td>" + (r.t == null ? "" : A.d(r.t)) + '</td><td class="' + (r.pass === false ? "fail" : "") + '">' + (r.pass == null ? "" : r.pass ? "ناجح" : "راسب") + "</td></tr>";
+      var lbl = "", cls = "";
+      if (r.t != null) {
+        if (r.pass === false) { lbl = "راسب"; cls = ' class="neg"'; }
+        else lbl = A.gradeLabel(r.max ? r.t / r.max * 100 : 0);
+      }
+      var mv = "";
+      if (A.minSet(r.sub)) { mv = A.d(A.r1(App.minOf(r.sub) * times)); if (r.sub.inTotal) minSum += App.minOf(r.sub) * times; }
+      else if (r.sub.inTotal) minAll = false;
+      h += "<tr><td>" + esc(r.sub.name) + "</td><td>" + A.d(r.max) + "</td><td>" + mv + "</td><td><b>" + (r.t == null ? "" : A.d(r.t)) + "</b></td><td" + cls + ">" + esc(lbl) + "</td></tr>";
     });
-    h += "</tbody></table>";
-    if (term !== "r2") h += '<div class="idbox"><div>المجموع: <b>' + A.d(c.total) + " / " + A.d(c.max) + "</b></div><div>النسبة: <b>" + A.d(c.pct) + "%</b></div><div>التقدير: <b>" + esc(c.grade) + "</b></div><div>النتيجة: <b>" + esc(c.result) + "</b></div></div>";
-    else h += '<div class="idbox"><div>النتيجة: <b>' + esc(c.result) + "</b></div></div>";
-    return h + sigs() + "</section>";
+    h += "</tbody>";
+    if (term !== "r2") {
+      h += '<tfoot><tr><td>المجموع الكلي للدرجات</td><td>' + A.d(c.max) + "</td><td>" + (minAll ? A.d(A.r1(minSum)) : "—") + "</td><td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "%</td></tr></tfoot>";
+    }
+    h += "</table>";
+    var pill = c.result === "ناجح" && term === "yr" ? "ناجح ومنقول للصف الأعلى" : c.result;
+    var good = c.result === "ناجح";
+    var msg = good ? "نهنئ الطالب / الطالبة على تفوقه واجتيازه جميع المواد الدراسية بنجاح."
+      : c.complete ? "برجاء مراجعة الكنترول بخصوص المواد التي لم تُجتز." : "لم تُرصد جميع الدرجات بعد، والنتيجة غير نهائية.";
+    h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b></div>" +
+      '<div><span>النتيجة النهائية</span><b class="cx-pill2' + (good ? "" : " bad") + '">' + esc(pill) + "</b></div>" +
+      '<div class="cx-msg">' + esc(msg) + "</div></div>";
+    h += '<div class="cx-sigs"><div><b>رئيس لجنة النظام والمراقبة</b><i>' + esc(s.controlHead || "") + '</i><span class="cx-dots"></span></div>' +
+      '<div><b>مسئول شئون الطلاب</b><i>' + esc(s.dataOfficer || "") + '</i><span class="cx-dots"></span></div>' +
+      '<div><b>يعتمد.. مدير المدرسة</b><i>' + esc(s.principal || "") + '</i><span class="cx-dots"></span></div></div>';
+    if (s.footer) h += '<div class="cx-foot">' + esc(s.footer) + "</div>";
+    return h + "</div></section>";
   }
   B.cert = function (g) {
     var term = db.ui.term, list = A.studentsOf(g.id).filter(function (s) { return !state.pstu || s.id === state.pstu; });
@@ -174,7 +212,7 @@
   function gen() {
     var g = A.curGrade(), d = DOCS.filter(function (x) { return x[0] === state.pdoc; })[0];
     if (!d || !g) return;
-    pageStyle(d[2]);
+    pageStyle(d[2], d[3]);
     $("#pv").innerHTML = B[d[0]](g);
   }
   H.pdoc = function (el) { state.pdoc = el.dataset.d; A.render(); };

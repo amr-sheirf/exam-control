@@ -147,7 +147,7 @@
     var s = db.settings;
     function inp(k, label, ph) { return '<label>' + label + '<input data-set="' + k + '" value="' + esc(s[k]) + '" placeholder="' + (ph || "") + '"></label>'; }
     return '<h2 class="ptitle">بيانات المدرسة</h2><div class="card"><div class="grid3">' +
-      inp("admin", "الإدارة التعليمية") + inp("school", "اسم المدرسة") +
+      inp("directorate", "مديرية التربية والتعليم") + inp("admin", "الإدارة التعليمية") + inp("school", "اسم المدرسة") +
       '<label>نوع التعليم<select data-set="eduType">' + opt(A.EDU_TYPES, s.eduType) + "</select></label>" +
       '<label>المرحلة الدراسية<select id="stageSel">' + opt(Object.keys(A.STAGES).map(function (k) { return { v: k, l: A.STAGES[k].name }; }), s.stage, "اختر المرحلة...") + "</select></label>" +
       inp("year", "العام الدراسي") + inp("principal", "مدير المدرسة") +
@@ -204,7 +204,7 @@
     return h;
   };
   function subFields() {
-    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات", type: "number", ph: "0" }, { k: "w", label: "درجة التحريري", type: "number", ph: "0" }, { k: "min", label: "النهاية الصغرى (حد النجاح في المادة) - اتركها فارغة إن لم تُحدد بعد", type: "number", ph: "غير مضبوطة" },
+    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات (المجموع مع التحريري = 100)", type: "number", ph: "40" }, { k: "w", label: "درجة التحريري (الباقي من 100)", type: "number", ph: "60" }, { k: "min", label: "النهاية الصغرى (حد النجاح في المادة) - اتركها فارغة إن لم تُحدد بعد", type: "number", ph: "غير مضبوطة" },
       { k: "inTotal", label: "تدخل في المجموع", type: "check" }, { k: "mustPass", label: "شرط للنجاح (الرسوب فيها يرسّب الطالب)", type: "check" }];
   }
   function subValidate(o) {
@@ -212,6 +212,7 @@
     var a = A.num(o.a || "0"), w = A.num(o.w || "0");
     if (typeof a !== "number" || typeof w !== "number") return "الدرجات لازم تكون أرقام";
     if (a + w <= 0) return "النهاية العظمى لازم تكون أكبر من صفر";
+    if (a + w !== A.MAXSUB) return "النهاية العظمى لكل مادة لازم تكون 100. المجموع الحالي " + (a + w) + " — عدّل التقييمات أو التحريري.";
     var mn = o.min === "" ? 0 : A.num(o.min); if (typeof mn !== "number" || mn < 0 || mn > a + w) return "النهاية الصغرى رقم من صفر إلى النهاية العظمى (" + (a + w) + ")";
     return "";
   }

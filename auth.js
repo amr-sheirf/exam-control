@@ -131,7 +131,7 @@
   function idle() { clearTimeout(idleT); if (sess) idleT = setTimeout(function () { chain.then(lock); }, IDLE_MS); }
   ["click", "keydown", "touchstart"].forEach(function (ev) { document.addEventListener(ev, idle, true); });
 
-  function start() { unlockUI(); idle(); A.render(); }
+  function start() { unlockUI(); idle(); A.render(); if (A.db._norm) { delete A.db._norm; A.save(true); A.toast("تم ضبط النهاية العظمى لكل المواد على 100"); } }
   A.start = function () {
     if (record()) { document.body.classList.add("locked"); if (!(window.crypto && crypto.subtle)) { gate('<div class="gmsg bad">هذا المتصفح لا يدعم التشفير المطلوب. افتح النظام عبر رابط https في متصفح حديث.</div>'); return; } showLogin(); }
     else start();

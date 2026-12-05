@@ -1,4 +1,4 @@
-var C="exam-control-v6";
+var C="exam-control-v7";
 var F=["./","index.html","theme.css","style.css","core.js","views.js","print.js","auth.js","vendor/xlsx.mini.min.js","icon.svg","manifest.webmanifest"];
 self.addEventListener("install",function(e){e.waitUntil(caches.open(C).then(function(c){return c.addAll(F)}));self.skipWaiting()});
 self.addEventListener("activate",function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n!==C}).map(function(n){return caches.delete(n)}))}));self.clients.claim()});
