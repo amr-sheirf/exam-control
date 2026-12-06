@@ -618,14 +618,14 @@
     h += '<p class="note">الترتيب المعتمد للطلاب: البنون أولًا ثم البنات (حسب الرقم القومي أو النوع)، وداخل كل مجموعة بالترتيب الأبجدي. الأرقام تُسلسل بهذا الترتيب من أول رقم تكتبه حتى آخر طالب في الصف (' + list.length + ' طالب).</p>';
     h += '<div class="card"><h3>1) أرقام الجلوس</h3><div class="row"><label>رقم جلوس أول طالب<input id="seatStart" inputmode="numeric" value="' + esc(g.seatStart || "") + '" placeholder="مثال: 1"></label><button class="primary" data-act="genSeats">ترقيم الجلوس بالتسلسل</button><button data-act="clrSeats">مسح أرقام الجلوس</button></div></div>';
     h += '<div class="card"><h3>2) الأرقام السرية</h3><div class="row"><label>الرقم السري لأول طالب<input id="secStart" inputmode="numeric" value="' + esc(g.secretStart || "") + '" placeholder="مثال: 50"></label><button class="primary" data-act="genSecrets">ترقيم سري بالتسلسل</button><button data-act="clrSecrets">مسح الأرقام السرية</button></div></div>';
-    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><p class="muted">التوزيع يدوي بالكامل: عدد الطلاب في اللجنة مش ثابت. اكتب رقم اللجنة لكل طالب من صفحة بيانات الطلاب (أو من عمود «رقم/اللجنة» في ملف الإكسل)، وأضف اللجان هنا بالرقم والمقر. عدد طلاب كل لجنة بيتحسب تلقائيًا من الأرقام المكتوبة.</p>';
+    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><p class="muted">التوزيع يدوي بالكامل: انت اللي بتكتب رقم اللجنة لكل طالب من صفحة بيانات الطلاب (أو من عمود «رقم/اللجنة» في ملف الإكسل)، وبتضيف اللجان هنا برقمها وعدد الطلاب اللي انت محدده. المقر اختياري. جدول اللجان بيوريك العدد اللي كتبته جنب العدد الفعلي المحسوب من أرقام الطلاب.</p>';
     h += A.lstBar("committees", { filters: [] });
     h += '<div class="lcount">' + A.d(db.committees.length) + " لجنة</div>";
-    h += '<div class="wrap"><table><thead><tr><th>رقم اللجنة</th><th>المقر</th><th>عدد طلاب هذا الصف</th><th>إجمالي الطلاب</th><th>إجراءات</th></tr></thead><tbody>';
+    h += '<div class="wrap"><table><thead><tr><th>رقم اللجنة</th><th>المقر</th><th>عدد الطلاب (المكتوب)</th><th>عدد طلاب هذا الصف</th><th>إجمالي الطلاب</th><th>إجراءات</th></tr></thead><tbody>';
     A.lstApply("committees", db.committees, { name: function (c) { return (c.place || "") + " " + (c.no || ""); }, type: function (c) { return 0; } }).forEach(function (c) {
       var mine = list.filter(function (s) { return String(s.committee) === String(c.no); }).length;
       var tot = db.students.filter(function (s) { return String(s.committee) === String(c.no); }).length;
-      h += "<tr><td>" + esc(c.no) + "</td><td>" + esc(c.place) + "</td><td>" + A.d(mine) + "</td><td>" + A.d(tot) + '</td><td><button class="mini" data-act="editCom" data-id="' + c.id + '">تعديل</button><button class="mini del" data-act="delCom" data-id="' + c.id + '">حذف</button></td></tr>';
+      h += "<tr><td>" + esc(c.no) + "</td><td>" + (c.place ? esc(c.place) : '<span class="muted">—</span>') + "</td><td>" + (c.cnt == null || c.cnt === "" ? '<span class="muted">—</span>' : A.d(c.cnt)) + "</td><td>" + A.d(mine) + "</td><td>" + A.d(tot) + '</td><td><button class="mini" data-act="editCom" data-id="' + c.id + '">تعديل</button><button class="mini del" data-act="delCom" data-id="' + c.id + '">حذف</button></td></tr>';
     });
     h += "</tbody></table></div>" + (db.committees.length ? "" : '<p class="empty">لا توجد لجان بعد.</p>') + "</div>";
     return h;
@@ -646,21 +646,23 @@
   H.clrSeats = function () { if (!A.confirm("مسح أرقام الجلوس لهذا الصف؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.seat = ""; }); A.save(); render(); };
   H.genSecrets = function () { seqNumbers("secret", "#secStart", "الرقم السري لأول طالب", "secretStart"); };
   H.clrSecrets = function () { if (!A.confirm("مسح الأرقام السرية لهذا الصف؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.secret = ""; }); A.save(); render(); };
-  function comFields() { return [{ k: "no", label: "رقم اللجنة", req: 1, digits: 1, inputmode: "numeric" }, { k: "place", label: "المقر (مثال: فصل 1/1)" }]; }
+  // رقم اللجنة وعدد الطلاب بأرقام يكتبها هو، والمقر اختياري
+  function comFields() { return [{ k: "no", label: "رقم اللجنة", req: 1, digits: 1, inputmode: "numeric" }, { k: "cnt", label: "عدد الطلاب في اللجنة", digits: 1, inputmode: "numeric", ph: "مثال: 25" }, { k: "place", label: "المقر (اختياري، مثال: فصل 1/1)" }]; }
   function comValidate(cur) {
     return function (o) {
       if (!/^\d+$/.test(o.no)) return "رقم اللجنة رقم صحيح";
+      if (o.cnt != null && o.cnt !== "" && !/^\d+$/.test(o.cnt)) return "عدد الطلاب لازم يكون رقم صحيح";
       if (db.committees.some(function (c) { return c !== cur && String(c.no) === o.no; })) return "رقم اللجنة مستخدم";
       return "";
     };
   }
   H.addCom = function () {
     var next = db.committees.reduce(function (m, c) { return Math.max(m, +c.no); }, 0) + 1;
-    A.openForm("إضافة لجنة", comFields(), { no: next }, function (o) { db.committees.push({ id: A.uid(), no: o.no, place: o.place }); db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(null));
+    A.openForm("إضافة لجنة", comFields(), { no: next }, function (o) { db.committees.push({ id: A.uid(), no: o.no, cnt: o.cnt === "" || o.cnt == null ? null : +o.cnt, place: o.place }); db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(null));
   };
   H.editCom = function (el) {
     var c = db.committees.filter(function (x) { return x.id === el.dataset.id; })[0];
-    A.openForm("تعديل لجنة", comFields(), c, function (o) { c.no = o.no; c.place = o.place; db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(c));
+    A.openForm("تعديل لجنة", comFields(), c, function (o) { c.no = o.no; c.cnt = o.cnt === "" || o.cnt == null ? null : +o.cnt; c.place = o.place; db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(c));
   };
   H.delCom = function (el) {
     var c = db.committees.filter(function (x) { return x.id === el.dataset.id; })[0];
