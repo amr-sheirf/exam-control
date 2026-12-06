@@ -197,9 +197,9 @@ tr.nomin td{background:#FFE2DE}
 .cx-hl{flex:1;text-align:left;font-size:9pt;line-height:1.8}
 .cx-pill{display:inline-block;background:var(--navy);color:#fff;font-size:9pt;font-weight:700;padding:1.4mm 3mm;border-radius:1.5mm;margin-bottom:2mm}
 .cx-rule{border-top:2px solid var(--navy);margin:4mm 0 0}
-.cx-title{text-align:center;font-size:19pt;font-weight:800;margin:13mm 0 2mm}
+.cx-title{text-align:center;font-size:19pt;font-weight:800;margin:12mm 0 2mm;line-height:1.5}
 .cx-underline{width:42mm;height:3px;background:var(--red);margin:0 auto 2.5mm;border-radius:2px}
-.cx-grade{text-align:center;font-size:12pt;margin-bottom:11mm}
+.cx-grade{text-align:center;font-size:12pt;margin-bottom:11mm;line-height:1.6}
 .cx-sub{text-align:center;font-size:9.5pt;color:var(--muted);margin:-8mm 0 8mm}
 .attc.na{color:#9a8f88;font-weight:400}
 .gact{display:block;font-size:10px;font-weight:400;color:#7a6f68;margin-top:2px}
@@ -220,7 +220,7 @@ tr.nomin td{background:#FFE2DE}
 .cx-result>div{padding:4.4mm 3mm;border-inline-start:1px solid #bfb3a6;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:1.5mm}
 .cx-result>div:first-child{border-inline-start:0}
 .cx-result span{font-size:8.5pt;color:var(--muted)}
-.cx-result b{font-size:13pt;line-height:1.35;display:block}
+.cx-result b{font-size:13pt;line-height:1.55;display:block}
 .cx-pill2{display:inline-block;background:#E9F6EE;color:var(--good);border:1.5px solid var(--good);border-radius:1.5mm;padding:1.2mm 3.5mm;font-size:11pt}
 .cx-pill2.bad{background:#FFE2DE;color:var(--alert);border-color:var(--alert)}
 .cx-msg{font-size:9pt;line-height:1.55;text-align:right;color:var(--navy)}
