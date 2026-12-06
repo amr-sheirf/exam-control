@@ -31,6 +31,11 @@
     var s = db.settings;
     return '<div class="sigs"><div>مسئول البيانات<br><b>' + esc(s.dataOfficer) + "</b></div><div>رئيس الكنترول<br><b>" + esc(s.controlHead) + "</b></div><div>رئيس اللجنة<br><b>" + esc(s.committeeHead) + "</b></div><div>مدير المدرسة<br><b>" + esc(s.principal) + "</b></div></div>" + (s.footer ? '<div class="pfoot">' + esc(s.footer) + "</div>" : "");
   }
+  function decreeScope() {
+    if (!A.decreeOn()) return " قواعد قرار 151/2026 غير مطبقة على هذه المرحلة.";
+    if (!A.decreeCovered()) return " تنبيه: قرار 151/2026 يخص الحلقة الابتدائية، والقواعد مطبقة هنا على مرحلة أخرى.";
+    return "";
+  }
   function termTitle(g) { return g.name + " - " + A.TERMS[db.ui.term]; }
   function chunk(arr, n) { var o = []; for (var i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; }
   function pageStyle(o, m) { $("#pageStyle").textContent = "@page{size:A4 " + (o === "L" ? "landscape" : "portrait") + ";margin:" + (m == null ? 10 : m) + "mm}"; }
@@ -73,7 +78,7 @@
         });
         h += "</tbody></table>";
       }
-      h += '<div class="pdecree">النجاح في المادة: 30% على الأقل من نهاية المادة في الفصل الثاني، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. المادة دون المستوى لها دور ثانٍ، ولو بقي الطالب دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026). التربية الدينية لا تدخل في المجموع الكلي.</div>' + sigs() + "</section>";
+      h += '<div class="pdecree">النجاح في المادة: 30% على الأقل من درجة امتحان نهاية الفصل الثاني مقابل نهايته العظمى (18 من 60 بالافتراضي)، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. المادة دون المستوى لها دور ثانٍ، ولو بقي الطالب دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026). التربية الدينية لا تدخل في المجموع الكلي." + decreeScope() + "</div>' + sigs() + "</section>";
     });
     return h;
   };
@@ -221,7 +226,7 @@
     return listDoc("كشف طلاب الدور الثاني", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المواد المطلوب امتحانها", function (x) { return esc(x.c.fails.map(function (f) { return f.name; }).join("، ")); }]]);
   };
   B.stat = function (g) {
-    return '<section class="pg">' + hdr("إحصاء " + g.name, A.TERMS[db.ui.term] + (A.state.rs ? " - الفصل " + A.state.rs : "")) + '<div class="stabwrap">' + A.statHtml(g, db.ui.term, A.state.rs || "") + '</div><div class="pdecree">ناجحون = من اجتاز المواد كلها. له برنامج علاجي = من نسبته أقل من 50%. النسبة = ناجحون ÷ حاضرون. دون المستوى في مادة يعني دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026). التربية الدينية لا تدخل في المجموع الكلي.</div>' + sigs() + "</section>";
+    return '<section class="pg">' + hdr("إحصاء " + g.name, A.TERMS[db.ui.term] + (A.state.rs ? " - الفصل " + A.state.rs : "")) + '<div class="stabwrap">' + A.statHtml(g, db.ui.term, A.state.rs || "") + '</div><div class="pdecree">ناجحون = من اجتاز المواد كلها. له برنامج علاجي = من نسبته أقل من 50%. النسبة = ناجحون ÷ حاضرون. دون المستوى في مادة يعني دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026). التربية الدينية لا تدخل في المجموع الكلي." + decreeScope() + "</div>' + sigs() + "</section>";
   };
   B.general = function (g) {
     var term = db.ui.term, ranks = term === "r2" ? {} : A.ranks(g.id, term);

@@ -242,6 +242,7 @@ var App = window.App = {};
     var db = App.db, st = App.STAGES[stage];
     if (!st) return;
     db.settings.stage = stage;
+    db.settings.decree = stage === "primary";
     var oldGrades = db.grades.slice();
     db.grades = st.grades.map(function (n, i) { return { id: "g" + (i + 1), name: n }; });
     db.subjects = [];
@@ -289,7 +290,16 @@ var App = window.App = {};
   // the action recommended for a grade band (أنشطة إثرائية ... أنشطة علاجية)
   App.gradeAct = function (pct) { var b = gradeBand(pct); return b && b.act ? b.act : ""; };
 
-  App.T2MIN = 30; // قرار 151/2026: النجاح في المادة يحتاج 30% على الأقل من نهاية المادة في الفصل الثاني
+  App.T2MIN = 30; // قرار 151/2026 م 6/3: 30% على الأقل من درجة امتحان نهاية الفصل الثاني
+  // الشرط يُقاس على درجة التحريري في الفصل الثاني مقابل نهايته العظمى (60 افتراضيًا → 18)، لا على مجموع الفصل
+  function examPass(per, s) {
+    if (!(s.w > 0)) return true;
+    var ex = per.t2 ? per.t2.w : null;
+    return ex != null && ex + 1e-9 >= s.w * App.T2MIN / 100;
+  }
+  // قواعد القرار مطبقة؟ والقرار يخص الحلقة الابتدائية
+  App.decreeOn = function () { return App.db.settings.decree !== false; };
+  App.decreeCovered = function () { return App.db.settings.stage === "primary"; };
   function subTotals(st, s, terms) {
     var per = {}, miss = 0, abs = false;
     terms.forEach(function (tm) {
@@ -301,16 +311,17 @@ var App = window.App = {};
     });
     return { per: per, miss: miss, abs: abs };
   }
-  // حالة المادة على مدار العام: متوسط الفصلين + شرط 30% من الفصل الثاني. null إذا كانت الدرجات ناقصة
+  // حالة المادة على مدار العام: متوسط الفصلين + شرط 30% من امتحان الفصل الثاني. null إذا كانت الدرجات ناقصة
   App.yearPass = function (st, s) {
     var g = subTotals(st, s, ["t1", "t2"]);
     if (g.miss) return null;
-    var x1 = g.per.t1.t || 0, x2 = g.per.t2.t || 0, smax = s.a + s.w;
+    var x1 = g.per.t1.t || 0, x2 = g.per.t2.t || 0;
     var t = App.r1((x1 + x2) / 2);
-    return (t + 1e-9 >= App.minOf(s)) && (x2 + 1e-9 >= smax * App.T2MIN / 100);
+    var okExam = App.decreeOn() ? examPass(g.per, s) : true;
+    return (t + 1e-9 >= App.minOf(s)) && okExam;
   };
   App.calc = function (st, term) {
-    var db = App.db, subs = App.subjectsOf(st.gradeId);
+    var db = App.db, subs = App.subjectsOf(st.gradeId), decree = App.decreeOn();
     if (term === "r2") return calcR2(st, subs);
     var terms = term === "yr" ? ["t1", "t2"] : [term];
     var rows = [], total = 0, max = 0, missing = 0, fails = [];
@@ -321,13 +332,13 @@ var App = window.App = {};
           var x1 = g.per.t1.t || 0, x2 = g.per.t2.t || 0;
           t = App.r1((x1 + x2) / 2); t2 = x2;
           var okTotal = t + 1e-9 >= App.minOf(s);
-          var okT2 = x2 + 1e-9 >= smax * App.T2MIN / 100;
-          pass = okTotal && okT2;
+          var okExam = decree ? examPass(g.per, s) : true;
+          pass = okTotal && okExam;
         } else {
           t = g.per[term].t;
           pass = t == null ? null : t + 1e-9 >= App.minOf(s);
         }
-        status = (!(s.inTotal || App.minSet(s)) || pass == null) ? "" : (pass ? "ناجح" : (term === "yr" && s.mustPass ? "دون المستوى - له دور ثانٍ" : "دون المستوى"));
+        status = (!(s.inTotal || App.minSet(s)) || pass == null) ? "" : (pass ? "ناجح" : (term === "yr" && s.mustPass && decree ? "دون المستوى - له دور ثانٍ" : "دون المستوى"));
       } else if (s.inTotal) missing++;
       var a = term === "yr" ? null : g.per[term].a, w = term === "yr" ? null : g.per[term].w;
       rows.push({ sub: s, a: a, w: w, t: t, t2: t2, max: smax, pass: pass, status: status, abs: g.abs });
@@ -336,7 +347,7 @@ var App = window.App = {};
     });
     var pct = max ? total / max * 100 : 0, res, gate = db.settings.passPct || 50;
     if (missing) res = "غير مكتمل";
-    else if (term === "yr") res = fails.length ? "دور ثان" : "ناجح";
+    else if (term === "yr") res = fails.length ? (decree ? "دور ثان" : "راسب") : "ناجح";
     else if (term === "t2") {
       // نهاية العام: القرار يعتمد على حالة المادة في الفصلين معًا (قرار 151/2026)
       var yf = [], yfKnown = true;
@@ -345,8 +356,8 @@ var App = window.App = {};
         var v = App.yearPass(st, s);
         if (v === null) yfKnown = false; else if (!v) yf.push(s);
       });
-      if (yfKnown) res = yf.length ? "دور ثان" : "ناجح";
-      else res = fails.length ? "دور ثان" : (pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح");
+      if (yfKnown) res = yf.length ? (decree ? "دور ثان" : "راسب") : "ناجح";
+      else res = fails.length ? (decree ? "دور ثان" : "راسب") : (pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح");
     } else res = pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح";
     var at = App.att(st);
     if (at.fail && (res === "ناجح" || res === "دور ثان")) res = "غير مستوفٍ للحضور";
