@@ -114,7 +114,11 @@ var App = window.App = {};
     Object.keys(b.ui).forEach(function (k) { if (d.ui[k] == null) d.ui[k] = b.ui[k]; });
     ["t1", "t2", "r2"].forEach(function (t) { if (!d.marks[t]) d.marks[t] = {}; });
     App.normScale(d);
-    (d.students || []).forEach(function (s) { if (!s.status) s.status = "مستجد"; });
+    (d.students || []).forEach(function (s) {
+      if (!s.status) s.status = "مستجد";
+      // عمود «الدمغ» بقى «الدمج»: القيمة القديمة تتنقل زي ما هي
+      if (s.damgh != null) { if (s.merge == null || s.merge === "") s.merge = s.damgh; delete s.damgh; }
+    });
     var nn = App.normalizeMax(d); if (nn) d._norm = nn;
     App.resolveDecree(d);
     App.normSubjects(d);
@@ -261,7 +265,7 @@ var App = window.App = {};
     h += '<button class="lpbtn green" data-lsrt="' + key + '" data-lk="a"><b>٢</b><span>الأبجدية</span><i>' + arr(s.a) + '</i></button>';
     h += '<button class="lpbtn pink" data-lsrt="' + key + '" data-lk="t"><b>١</b><span>النوع</span><i>' + arr(s.t) + '</i></button>';
     (opt.filters || []).forEach(function (f) {
-      h += '<label class="lpbtn ' + (f.cls || "orange") + '"><span>' + E(f.label) + '</span><select data-lf="' + key + ':' + f.k + '">' +
+      h += '<label class="lpbtn' + (s.f[f.k] ? " on" : "") + '"><span>' + E(f.label) + '</span><select data-lf="' + key + ':' + f.k + '">' +
         App.opt([{ v: "", l: "الكل" }].concat(f.opts), s.f[f.k] || "") + '</select></label>';
     });
     h += '</div></div>';

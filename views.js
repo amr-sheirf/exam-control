@@ -319,24 +319,27 @@
     ];
   }
   // ---------- students
-  function stuFields() {
+  // نفس ترتيب أعمدة الكشف الورقي، وبعده بيانات التطبيق فقط (م. الحضور، رقم الصفحة، الغياب)
+  function stuFields(s) {
+    var mg = [{ v: "", l: "—" }, { v: "نعم", l: "نعم" }];
+    if (s && s.merge && s.merge !== "نعم") mg.push({ v: s.merge, l: s.merge });
     return [
       { k: "name", label: "اسم التلميذ", req: 1, full: 1 },
-      { k: "pres", label: "م. الحضور", digits: 1, inputmode: "numeric" },
+      { k: "seat", label: "رقم الجلوس", digits: 1, inputmode: "numeric" },
       { k: "cls", label: "الفصل", ph: "مثال: 1/3" },
       { k: "gender", label: "النوع", type: "select", opts: ["ذكر", "أنثى"] },
       { k: "religion", label: "الديانة", type: "select", opts: ["مسلم", "مسيحي"] },
       { k: "status", label: "حالة القيد", type: "select", opts: A.STATUSES },
-      { k: "page", label: "رقم الصفحة", digits: 1, inputmode: "numeric" },
+      { k: "committee", label: "رقم اللجنة", digits: 1, inputmode: "numeric" },
       { k: "secret", label: "الرقم السري نصف العام", digits: 1, inputmode: "numeric" },
       { k: "commPlace", label: "مقر اللجنة" },
       { k: "nid", label: "الرقم القومي (14 رقم)", type: "text", digits: 1, max: 14, inputmode: "numeric" },
       { k: "secret2", label: "الرقم السري آخر العام", digits: 1, inputmode: "numeric" },
       { k: "code", label: "الكود" },
-      { k: "damgh", label: "الدمغ" },
-      { k: "seat", label: "رقم الجلوس", digits: 1, inputmode: "numeric" },
-      { k: "committee", label: "رقم اللجنة", digits: 1, inputmode: "numeric" },
+      { k: "merge", label: "الدمج", type: "select", opts: mg },
       { k: "gradeId", label: "الصف", type: "select", opts: db.grades.map(function (x) { return { v: x.id, l: x.name }; }) },
+      { k: "pres", label: "م. الحضور", digits: 1, inputmode: "numeric" },
+      { k: "page", label: "رقم الصفحة", digits: 1, inputmode: "numeric" },
       { k: "abs1", label: "غياب الفصل الأول (أيام)", digits: 1, inputmode: "numeric" },
       { k: "abs2", label: "غياب الفصل الثاني (أيام)", digits: 1, inputmode: "numeric" }
     ];
@@ -353,7 +356,7 @@
   function stuForm(s) {
     editingStu = s || null;
     var g = A.curGrade(), base = s || { gradeId: g.id, gender: "ذكر", status: "مستجد", religion: "مسلم", cls: state.sc || "" };
-    A.openForm(s ? "تعديل بيانات طالب" : "إضافة طالب", stuFields(), base, function (o) {
+    A.openForm(s ? "تعديل بيانات طالب" : "إضافة طالب", stuFields(s), base, function (o) {
       var inf = A.nidInfo(o.nid); if (inf) o.birth = inf.birth;
       if (s) Object.assign(s, o); else { o.id = A.uid(); db.students.push(o); }
       A.save(); render();
@@ -471,7 +474,7 @@
       "ورقة «الطلاب» هي التي تُستورد. لا تغيّر أسماء الأعمدة ولا ترتيبها.",
       "الأعمدة بنفس أسماء وترتيب صفحة بيانات الطلاب في التطبيق، ونفس الأعمدة في ملف التصدير، فتقدر تصدّر شيت الطلاب، تعدّله في Excel، وتستورده مرة أخرى من غير إعادة تسمية أي عمود.",
       "سطر 1 عنوان الورقة، سطر 2 عناوين الأعمدة، والبيانات تبدأ من سطر 3.",
-      "أعمدة «رقم/الصفحة» و«الرقم السري/نصف العام» و«الرقم السري/آخر العام» عناوينهم على سطرين داخل الخلية، وده طبيعي.",
+      "أعمدة «رقم/اللجنة» و«الرقم السري/نصف العام» و«الرقم السري/آخر العام» عناوينهم على سطرين داخل الخلية، وده طبيعي.",
       "عمود «م» ترقيم فقط ويُهمل عند الاستيراد. أي عمود زائد يُهمل كذلك.",
       "اسم التلميذ إجباري، وباقي الأعمدة اختيارية.",
       "الرقم القومي لازم 14 رقم بالظبط لو كتبته، والسطر اللي فيه رقم ناقص أو زيادة يُرفض ويظهر رقمه في تقرير الاستيراد.",
@@ -480,7 +483,8 @@
       "الديانة: مسلم أو مسيحي.",
       "حالة القيد: مستجد - منقول - معيد - منقطع. أي قيمة تانية تتسجل «مستجد» ويظهر تنبيه.",
       "الأكواد والأرقام (الكود، الرقم القومي، الأرقام السرية، رقم الصفحة) اكتبها كنص حتى لا تُحذف الأصفار من أولها.",
-      "ورقة «الحضور والجلوس» في ملف التصدير فيها رقم الجلوس ورقم اللجنة وأيام الغياب، وهي للعرض فقط ولا تُستورد.",
+      "الدمج: نعم أو فراغ. أي قيمة تانية تتسجل نعم ويظهر تنبيه.",
+      "ورقة «الحضور والجلوس» في ملف التصدير فيها م. الحضور ورقم الصفحة وأيام الغياب؛ لو استوردت ملف تصدير من التطبيق بتتكمل تلقائيًا بنفس الاسم ورقم الجلوس، وأي ورقة تانية تتجاهلها.",
       "الملف بصيغة xlsx فقط."];
     var hs = { 0: 24 };
     L.forEach(function (t, i) { if (i) hs[i] = t.length > 90 ? 30 : 18; });
@@ -522,7 +526,7 @@
           if (j >= 0) idx[c.k] = j;
         });
         if (idx.name == null) { out.textContent = "لم يوجد عمود «اسم التلميذ» في سطر العناوين."; return; }
-        var g = A.curGrade(), add = 0, errs = [], warns = [], nids = {}, codes = {};
+        var g = A.curGrade(), add = 0, errs = [], warns = [], nids = {}, codes = {}, added = [];
         db.students.forEach(function (s) { if (s.nid) nids[s.nid] = 1; if (s.code) codes[s.code] = 1; });
         rows.slice(hdr + 1).forEach(function (c, k) {
           var ln = hdr + 2 + k;
@@ -537,11 +541,19 @@
           if (o.gender !== "أنثى" && o.gender !== "ذكر") o.gender = inf ? inf.gender : "ذكر";
           o.religion = /مسيح/.test(o.religion) ? "مسيحي" : "مسلم";
           if (A.STATUSES.indexOf(o.status) < 0) { if (o.status) warns.push("سطر " + ln + ": حالة القيد «" + o.status + "» غير معروفة، اتسجلت مستجد"); o.status = "مستجد"; }
+          if (o.merge) {
+            var mv = A.normHdr(o.merge);
+            if (mv === A.normHdr("نعم") || /^(yes|y|true|1|✓|✔)$/i.test(o.merge)) o.merge = "نعم";
+            else if (mv === A.normHdr("لا") || /^(no|n|false|0|x|✗)$/i.test(o.merge)) o.merge = "";
+            else { warns.push("سطر " + ln + ": قيمة الدمج «" + o.merge + "» غير معروفة، اتسجلت نعم"); o.merge = "نعم"; }
+          }
           o.id = A.uid(); o.gradeId = g.id;
           if (inf) o.birth = inf.birth;
           if (o.code) codes[o.code] = 1; if (o.nid) nids[o.nid] = 1;
-          db.students.push(o); add++;
+          db.students.push(o); added.push(o); add++;
         });
+        // ورقة «الحضور والجلوس» في ملف التصدير: تُقرأ لو موجودة، فالتصدير ثم الاستيراد ما يفقدوش بيانات التطبيق
+        try { mergeExtra(wb, added); } catch (e) { }
         A.save();
         var msg = "تمت إضافة " + add + " طالب.";
         if (errs.length) msg += " تخطي " + errs.length + " سطر.";
@@ -551,6 +563,34 @@
           (warns.length ? '<ul class="warns">' + warns.slice(0, 10).map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "");
         render();
       };
+      // يكمل م. الحضور ورقم الصفحة وأيام الغياب من ورقة «الحضور والجلوس» بنفس الاسم ورقم الجلوس
+      function mergeExtra(wb, added) {
+        if (!added.length) return;
+        var exName = wb.SheetNames.filter(function (n) { return /^الحضور|^بيانات إضافية/.test(n); })[0];
+        if (!exName) return;
+        var rows2 = XLSX.utils.sheet_to_json(wb.Sheets[exName], { header: 1, raw: true, defval: "" });
+        var NH = A.normHdr("اسم التلميذ"), hdr = -1, head = [];
+        for (var ri = 0; ri < Math.min(rows2.length, 12); ri++) {
+          var rr = (rows2[ri] || []).map(A.normHdr);
+          if (rr.indexOf(NH) >= 0) { hdr = ri; head = rr; break; }
+        }
+        if (hdr < 0) return;
+        var ix = {};
+        A.SCHEMA.extra.forEach(function (c) { if (c.sys) return; var j = head.indexOf(A.normHdr(A.colHead(c))); if (j >= 0) ix[c.k] = j; });
+        var byKey = {};
+        added.forEach(function (s) { byKey[A.normHdr(s.name) + "|" + String(s.seat || "")] = s; });
+        rows2.slice(hdr + 1).forEach(function (c) {
+          var nm = A.normHdr(c[ix.name] == null ? "" : c[ix.name]);
+          var st = A.normHdr(c[ix.seat] == null ? "" : c[ix.seat]);
+          var s = byKey[nm + "|" + st] || byKey[nm + "|"];
+          if (!s) return;
+          ["pres", "page", "abs1", "abs2"].forEach(function (k) {
+            if (ix[k] == null) return;
+            var v = String(c[ix[k]] == null ? "" : c[ix[k]]).trim();
+            if (v !== "" && v !== "—") s[k] = A.ar2en(v);
+          });
+        });
+      }
       r.readAsArrayBuffer(f);
     };
   };
