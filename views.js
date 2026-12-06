@@ -192,21 +192,22 @@
     if (!g) return '<h2 class="ptitle">الصفوف والمواد</h2>' + needGrade("اختر المرحلة الدراسية أولًا لإنشاء الصفوف.");
     var subs = A.subjectsOf(g.id), tA = 0, tW = 0;
     var h = '<h2 class="ptitle">الصفوف والمواد - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addSub">+ إضافة مادة</button><button data-act="defSubs">استعادة المواد الافتراضية</button><button data-act="copySubs">نسخ المواد لصف آخر</button><button data-act="renGrade">تعديل اسم الصف</button></div>';
-    h += '<div class="wrap"><table><thead><tr><th>م</th><th>المادة</th><th>درجة التقييمات</th><th>درجة التحريري</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>تدخل في المجموع</th><th>شرط للنجاح</th><th>إجراءات</th></tr></thead><tbody>';
+    h += '<div class="wrap"><table><thead><tr><th>م</th><th>المادة</th><th>درجة التقييمات</th><th>درجة التحريري</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>تدخل في المجموع</th><th>إجراءات</th></tr></thead><tbody>';
     subs.forEach(function (s, i) {
       if (s.inTotal) { tA += s.a; tW += s.w; }
-      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "</td><td>" + s.a + "</td><td>" + s.w + "</td><td>" + (s.a + s.w) + "</td><td>" + (A.minSet(s) ? s.min : '<span class="bad">غير مضبوطة</span>') + "</td><td>" + (s.inTotal ? "نعم" : "لا") + "</td><td>" + (s.mustPass ? "نعم" : "لا") +
+      h += "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "</td><td>" + s.a + "</td><td>" + s.w + "</td><td>" + (s.a + s.w) + "</td><td>" + (A.minSet(s) ? s.min : '<span class="bad">غير مضبوطة</span>') + "</td><td>" + (s.inTotal ? "نعم" : "لا") +
         '</td><td><button class="mini" data-act="editSub" data-id="' + s.id + '">تعديل</button><button class="mini" data-act="upSub" data-id="' + s.id + '">▲</button><button class="mini" data-act="dnSub" data-id="' + s.id + '">▼</button><button class="mini del" data-act="delSub" data-id="' + s.id + '">حذف</button></td></tr>';
     });
     h += '</tbody><tfoot><tr><td colspan="2">المجموع الكلي (المواد التي تدخل في المجموع)</td><td>' + tA + "</td><td>" + tW + "</td><td>" + (tA + tW) + '</td><td colspan="4"></td></tr></tfoot></table></div>';
     if (!subs.length) h += '<p class="empty">لا توجد مواد لهذا الصف.</p>';
     h += '<p class="note">الصفوف: ' + db.grades.map(function (x) { return esc(x.name); }).join(" - ") + ". النهاية الصغرى لكل مادة تُضبط هنا أو من صفحة الإعدادات، والتقديرات من الإعدادات.</p>";
+    h += '<p class="note">أي مادة يقل فيها الطالب عن نهايتها الصغرى (داخل المجموع أو خارجه) يكون له دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة. المادة بدون نهاية صغرى تُرصد ولا تُحاسب.</p>';
     h += '<p class="note">المواد التي لا تدخل في المجموع (الدين، تكنولوجيا المعلومات، التربية البدنية، التربية الفنية، التوكاتسو، المجالات، الموسيقى) تُرصد وتظهر بدرجاتها وتقديرها في قسم منفصل بالنتيجة والشهادات وشيت الكنترول، ولا تُضاف إلى المجموع ولا إلى النسبة. الدين نهايته الصغرى 70، وبقية المواد تُسجل بلا حد نجاح. النهاية العظمى لكل مادة 100.</p>';
     return h;
   };
   function subFields() {
     return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات (المجموع مع التحريري = 100)", type: "number", ph: "40" }, { k: "w", label: "درجة التحريري (الباقي من 100)", type: "number", ph: "60" }, { k: "min", label: "النهاية الصغرى (حد النجاح في المادة) - اتركها فارغة إن لم تُحدد بعد", type: "number", ph: "غير مضبوطة" },
-      { k: "inTotal", label: "تدخل في المجموع", type: "check" }, { k: "mustPass", label: "شرط للنجاح (الرسوب فيها يرسّب الطالب)", type: "check" }];
+      { k: "inTotal", label: "تدخل في المجموع", type: "check" }];
   }
   function subValidate(o) {
     if (!o.name) return "اسم المادة مطلوب";
@@ -220,14 +221,14 @@
   H.addSub = function () {
     var g = A.curGrade();
     A.openForm("إضافة مادة", subFields(), { a: 40, w: 60, min: "", inTotal: true, mustPass: true }, function (o) {
-      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), min: o.min === "" ? null : A.num(o.min), inTotal: o.inTotal, mustPass: o.mustPass });
+      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), min: o.min === "" ? null : A.num(o.min), inTotal: o.inTotal, mustPass: true });
       A.save(); render();
     }, subValidate);
   };
   H.editSub = function (el) {
     var s = db.subjects.filter(function (x) { return x.id === el.dataset.id; })[0];
     A.openForm("تعديل مادة", subFields(), Object.assign({}, s, { min: A.minSet(s) ? s.min : "" }), function (o) {
-      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.min = o.min === "" ? null : A.num(o.min); s.inTotal = o.inTotal; s.mustPass = o.mustPass; A.save(); render();
+      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.min = o.min === "" ? null : A.num(o.min); s.inTotal = o.inTotal; A.save(); render();
     }, subValidate);
   };
   H.delSub = function (el) {

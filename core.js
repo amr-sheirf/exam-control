@@ -350,12 +350,12 @@ var App = window.App = {};
           t = g.per[term].t;
           pass = t == null ? null : t + 1e-9 >= App.minOf(s);
         }
-        status = (!(s.inTotal || App.minSet(s)) || pass == null) ? "" : (pass ? "ناجح" : (term === "yr" && s.mustPass && decree ? "دون المستوى - له دور ثانٍ" : "دون المستوى"));
+        status = (!(s.inTotal || App.minSet(s)) || pass == null) ? "" : (pass ? "ناجح" : (term === "yr" && decree ? "دون المستوى - له دور ثانٍ" : "دون المستوى"));
       } else if (s.inTotal) missing++;
       var a = term === "yr" ? null : g.per[term].a, w = term === "yr" ? null : g.per[term].w;
       rows.push({ sub: s, a: a, w: w, t: t, t2: t2, max: smax, pass: pass, status: status, abs: g.abs });
       if (s.inTotal) { total += t || 0; max += smax; }
-      if (s.mustPass && pass === false) fails.push(s);
+      if ((s.inTotal || App.minSet(s)) && pass === false) fails.push(s);
     });
     var pct = max ? total / max * 100 : 0, res, gate = db.settings.passPct || 50;
     if (missing) res = "غير مكتمل";
@@ -364,7 +364,7 @@ var App = window.App = {};
       // نهاية العام: القرار يعتمد على حالة المادة في الفصلين معًا (قرار 151/2026)
       var yf = [], yfKnown = true;
       subs.forEach(function (s) {
-        if (!s.mustPass) return;
+        if (!(s.inTotal || App.minSet(s))) return;
         var v = App.yearPass(st, s);
         if (v === null) yfKnown = false; else if (!v) yf.push(s);
       });
