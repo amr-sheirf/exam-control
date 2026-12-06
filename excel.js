@@ -171,18 +171,30 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
   };
 
-  // ---- shared column schemes: export, template and import all read these
+  // ---- shared column schemes: the page table, the export, the template and the import all read these
+  // أعمدة سجل الطلاب بنفس ترتيب وأسماء كشفه الورقي (من اليمين إلى اليسار)
   var SC = {
     students: [
       { h: "م", k: "_i", t: "n", w: 5, sys: 1 },
-      { h: "كود الطالب", k: "code", t: "t", w: 13 },
-      { h: "الاسم", k: "name", t: "tx", w: 32 },
-      { h: "الرقم القومي", k: "nid", t: "t", w: 19 },
-      { h: "النوع", k: "gender", t: "t", w: 8 },
-      { h: "حالة القيد", k: "status", t: "t", w: 10 },
+      { h: "اسم التلميذ", k: "name", t: "tx", w: 30 },
+      { h: "م. الحضور", k: "pres", t: "t", w: 9 },
       { h: "الفصل", k: "cls", t: "t", w: 8 },
+      { h: "النوع", k: "gender", t: "t", w: 8 },
+      { h: "الديانة", k: "religion", t: "t", w: 9 },
+      { h: "حالة القيد", k: "status", t: "t", w: 10 },
+      { h: "رقم", h2: "الصفحة", k: "page", t: "t", w: 8 },
+      { h: "الرقم السري", h2: "نصف العام", k: "secret", t: "t", w: 11 },
+      { h: "مقر اللجنة", k: "commPlace", t: "t", w: 13 },
+      { h: "الرقم القومي", k: "nid", t: "t", w: 19 },
+      { h: "الرقم السري", h2: "آخر العام", k: "secret2", t: "t", w: 11 },
+      { h: "الكود", k: "code", t: "t", w: 12 },
+      { h: "الدمغ", k: "damgh", t: "t", w: 10 }
+    ],
+    // بيانات إضافية خاصة بالتطبيق: تُصدَّر في ورقة منفصلة ولا تُستورد
+    extra: [
+      { h: "م", k: "_i", t: "n", w: 5, sys: 1 },
+      { h: "اسم التلميذ", k: "name", t: "tx", w: 30 },
       { h: "رقم الجلوس", k: "seat", t: "t", w: 11 },
-      { h: "الرقم السري", k: "secret", t: "t", w: 11 },
       { h: "رقم اللجنة", k: "committee", t: "t", w: 9 },
       { h: "غياب ف1", k: "abs1", t: "n", w: 8 },
       { h: "غياب ف2", k: "abs2", t: "n", w: 8 },
@@ -191,14 +203,23 @@
   };
   A.SCHEMA = SC;
   A.colName = colName;
+  // عنوان العمود كما يُعرض ويُكتب في الملف: سطران للأعمدة ذات السطرين (رقم/الصفحة، الرقم السري/نصف العام...)
+  A.colHead = function (c) { return c.h2 ? c.h + "\n" + c.h2 : c.h; };
+  // مطابقة عناوين الاستيراد: تتجاهل المسافات وهمزات الألف والتاء المربوطة والياء
+  A.normHdr = function (s) {
+    return String(s == null ? "" : s).replace(/[\u064B-\u0652\u0640]/g, "")
+      .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/\s+/g, "").trim();
+  };
   A.stuEditKeys = function () { return SC.students.filter(function (c) { return !c.sys; }).map(function (c) { return c.k; }); };
-  A.stuCols = function () { return SC.students.map(function (c) { return c.h; }); };
+  A.stuCols = function () { return SC.students.map(function (c) { return A.colHead(c); }); };
   A.stuKeys = function () { return SC.students.map(function (c) { return c.k; }); };
 
-  A.stuRows = function (list) {
+  A.stuRows = function (list, scheme) {
+    var cols = scheme || SC.students;
     return list.map(function (s, i) {
       var at = A.att(s), row = [];
-      SC.students.forEach(function (c) {
+      cols.forEach(function (c) {
         if (c.k === "_i") row.push({ v: i + 1, s: "n" });
         else if (c.k === "_att") row.push(at.recorded && at.pct != null ? { v: at.pct, s: "pc" } : { v: "—", s: "n" });
         else if (c.k === "name") row.push({ v: s.name || "", s: "tx" });
@@ -209,14 +230,16 @@
     });
   };
 
-  A.stuSheet = function (list, title) {
-    var cols = SC.students, n = cols.length, last = colName(n - 1);
-    var rows = [[{ v: title, s: "title" }], cols.map(function (c) { return { v: c.h, s: "h" }; })];
-    A.stuRows(list).forEach(function (r) { rows.push(r); });
+  function stuBook(cols, list, title, name) {
+    var n = cols.length, last = colName(n - 1);
+    var rows = [[{ v: title, s: "title" }], cols.map(function (c) { return { v: A.colHead(c), s: "h" }; })];
+    A.stuRows(list, cols).forEach(function (r) { rows.push(r); });
     return {
-      name: "الطلاب", cols: cols.map(function (c) { return c.w; }), rows: rows,
-      h: { 0: 26, 1: 32 }, merges: ["A1:" + last + "1"], freeze: 2, filterRow: 2, printTitles: 2,
+      name: name, cols: cols.map(function (c) { return c.w; }), rows: rows,
+      h: { 0: 26, 1: 34 }, merges: ["A1:" + last + "1"], freeze: 2, filterRow: 2, printTitles: 2,
       landscape: false, header: title, footer: "صفحة &P من &N"
     };
-  };
+  }
+  A.stuSheet = function (list, title) { return stuBook(SC.students, list, title, "الطلاب"); };
+  A.stuExtraSheet = function (list, title) { return stuBook(SC.extra, list, title, "الحضور والجلوس"); };
 })();
