@@ -159,7 +159,7 @@
       '<label>نوع التعليم<select data-set="eduType">' + opt(A.EDU_TYPES, s.eduType) + "</select></label>" +
       '<label>المرحلة الدراسية<select id="stageSel">' + opt(Object.keys(A.STAGES).map(function (k) { return { v: k, l: A.STAGES[k].name }; }), s.stage, "اختر المرحلة...") + "</select></label>" +
       inp("year", "العام الدراسي") + inp("principal", "مدير المدرسة") +
-      inp("dataOfficer", "مسئول البيانات والمعلومات") + inp("controlHead", "رئيس الكنترول") + inp("committeeHead", "رئيس اللجنة") +
+      inp("dataOfficer", "مسئول البيانات والمعلومات") + inp("controlHead", "رئيس الكنترول") +
       '<label class="full">تذييل التقارير والشهادات<input data-set="footer" value="' + esc(s.footer) + '" placeholder="اختياري: يظهر أسفل المطبوعات"></label></div>' +
       '<div class="logoRow"><div>' + (s.logo ? '<img class="logo-prev" src="' + s.logo + '" alt="">' : '<span class="muted">لا يوجد شعار</span>') + '</div><div><button id="btnLogo">اختيار شعار المدرسة</button> ' +
       (s.logo ? '<button data-act="rmLogo">حذف الشعار</button>' : "") + '<input type="file" id="fileLogo" accept="image/*" hidden></div></div></div>' +
