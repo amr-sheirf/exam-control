@@ -297,7 +297,7 @@ var App = window.App = {};
     var h = '<div class="lbar">';
     h += '<div class="lsearch"><input type="search" data-lq="' + key + '" value="' + E(s.q) + '" placeholder="بحث باسم الطالب..."><span class="lqico">⌕</span></div>';
     h += '<button class="lbtn lfilter" data-lpanel="' + key + '"><span>تصفية</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/></svg></button>';
-    h += '<div class="lsort"><button class="lh pink" data-lsrt="' + key + '" data-lk="t"><b>١</b><span>النوع</span><i>' + arr(s.t) + '</i></button>' +
+    if (!opt.noSort) h += '<div class="lsort"><button class="lh pink" data-lsrt="' + key + '" data-lk="t"><b>١</b><span>النوع</span><i>' + arr(s.t) + '</i></button>' +
       '<button class="lh blue" data-lsrt="' + key + '" data-lk="a"><b>٢</b><span>الأبجدية</span><i>' + arr(s.a) + '</i></button></div>';
     h += '<button class="lnum' + (en ? " on" : "") + '" data-lnum="1">الأرقام باللغة الإنجليزية</button>';
     h += '</div>';
