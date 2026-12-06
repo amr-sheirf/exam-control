@@ -618,14 +618,14 @@
     h += '<p class="note">الترتيب المعتمد للطلاب: البنون أولًا ثم البنات (حسب الرقم القومي أو النوع)، وداخل كل مجموعة بالترتيب الأبجدي. الأرقام تُسلسل بهذا الترتيب من أول رقم تكتبه حتى آخر طالب في الصف (' + list.length + ' طالب).</p>';
     h += '<div class="card"><h3>1) أرقام الجلوس</h3><div class="row"><label>رقم جلوس أول طالب<input id="seatStart" inputmode="numeric" value="' + esc(g.seatStart || "") + '" placeholder="مثال: 1"></label><button class="primary" data-act="genSeats">ترقيم الجلوس بالتسلسل</button><button data-act="clrSeats">مسح أرقام الجلوس</button></div></div>';
     h += '<div class="card"><h3>2) الأرقام السرية</h3><div class="row"><label>الرقم السري لأول طالب<input id="secStart" inputmode="numeric" value="' + esc(g.secretStart || "") + '" placeholder="مثال: 50"></label><button class="primary" data-act="genSecrets">ترقيم سري بالتسلسل</button><button data-act="clrSecrets">مسح الأرقام السرية</button></div></div>';
-    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><div class="row"><label>رقم أول لجنة<input id="comStart" inputmode="numeric" value="' + esc(g.comStart || "") + '" placeholder="مثال: 1"></label><label>عدد الطلاب في اللجنة<input id="comCap" inputmode="numeric" value="' + esc(g.comCap || "") + '" placeholder="مثال: 20"></label><button class="primary" data-act="distCom">توزيع بالتسلسل على اللجان</button></div><p class="muted">يوزَّع طلاب الصف بترتيب أرقام الجلوس: أول مجموعة في اللجنة الأولى، ثم اللجنة التالية بالتسلسل حتى آخر طالب.</p>';
+    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><p class="muted">التوزيع يدوي بالكامل: عدد الطلاب في اللجنة مش ثابت. اكتب رقم اللجنة لكل طالب من صفحة بيانات الطلاب (أو من عمود «رقم/اللجنة» في ملف الإكسل)، وأضف اللجان هنا بالرقم والمقر. عدد طلاب كل لجنة بيتحسب تلقائيًا من الأرقام المكتوبة.</p>';
     h += A.lstBar("committees", { filters: [] });
     h += '<div class="lcount">' + A.d(db.committees.length) + " لجنة</div>";
-    h += '<div class="wrap"><table><thead><tr><th>رقم اللجنة</th><th>المقر</th><th>السعة</th><th>عدد طلاب هذا الصف</th><th>إجمالي الطلاب</th><th>إجراءات</th></tr></thead><tbody>';
+    h += '<div class="wrap"><table><thead><tr><th>رقم اللجنة</th><th>المقر</th><th>عدد طلاب هذا الصف</th><th>إجمالي الطلاب</th><th>إجراءات</th></tr></thead><tbody>';
     A.lstApply("committees", db.committees, { name: function (c) { return (c.place || "") + " " + (c.no || ""); }, type: function (c) { return 0; } }).forEach(function (c) {
       var mine = list.filter(function (s) { return String(s.committee) === String(c.no); }).length;
       var tot = db.students.filter(function (s) { return String(s.committee) === String(c.no); }).length;
-      h += "<tr><td>" + esc(c.no) + "</td><td>" + esc(c.place) + "</td><td>" + c.cap + "</td><td>" + mine + '</td><td class="' + (tot > c.cap ? "bad" : "") + '">' + tot + '</td><td><button class="mini" data-act="editCom" data-id="' + c.id + '">تعديل</button><button class="mini del" data-act="delCom" data-id="' + c.id + '">حذف</button></td></tr>';
+      h += "<tr><td>" + esc(c.no) + "</td><td>" + esc(c.place) + "</td><td>" + A.d(mine) + "</td><td>" + A.d(tot) + '</td><td><button class="mini" data-act="editCom" data-id="' + c.id + '">تعديل</button><button class="mini del" data-act="delCom" data-id="' + c.id + '">حذف</button></td></tr>';
     });
     h += "</tbody></table></div>" + (db.committees.length ? "" : '<p class="empty">لا توجد لجان بعد.</p>') + "</div>";
     return h;
@@ -646,48 +646,27 @@
   H.clrSeats = function () { if (!A.confirm("مسح أرقام الجلوس لهذا الصف؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.seat = ""; }); A.save(); render(); };
   H.genSecrets = function () { seqNumbers("secret", "#secStart", "الرقم السري لأول طالب", "secretStart"); };
   H.clrSecrets = function () { if (!A.confirm("مسح الأرقام السرية لهذا الصف؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.secret = ""; }); A.save(); render(); };
-  function comFields() { return [{ k: "no", label: "رقم اللجنة", req: 1, digits: 1, inputmode: "numeric" }, { k: "place", label: "المقر (مثال: فصل 1/1)" }, { k: "cap", label: "السعة", digits: 1, inputmode: "numeric" }]; }
+  function comFields() { return [{ k: "no", label: "رقم اللجنة", req: 1, digits: 1, inputmode: "numeric" }, { k: "place", label: "المقر (مثال: فصل 1/1)" }]; }
   function comValidate(cur) {
     return function (o) {
       if (!/^\d+$/.test(o.no)) return "رقم اللجنة رقم صحيح";
-      if (!/^\d+$/.test(o.cap) || +o.cap < 1) return "السعة رقم أكبر من صفر";
       if (db.committees.some(function (c) { return c !== cur && String(c.no) === o.no; })) return "رقم اللجنة مستخدم";
       return "";
     };
   }
   H.addCom = function () {
     var next = db.committees.reduce(function (m, c) { return Math.max(m, +c.no); }, 0) + 1;
-    A.openForm("إضافة لجنة", comFields(), { no: next, cap: 25 }, function (o) { db.committees.push({ id: A.uid(), no: o.no, place: o.place, cap: +o.cap }); db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(null));
+    A.openForm("إضافة لجنة", comFields(), { no: next }, function (o) { db.committees.push({ id: A.uid(), no: o.no, place: o.place }); db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(null));
   };
   H.editCom = function (el) {
     var c = db.committees.filter(function (x) { return x.id === el.dataset.id; })[0];
-    A.openForm("تعديل لجنة", comFields(), c, function (o) { c.no = o.no; c.place = o.place; c.cap = +o.cap; db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(c));
+    A.openForm("تعديل لجنة", comFields(), c, function (o) { c.no = o.no; c.place = o.place; db.committees.sort(function (a, b) { return a.no - b.no; }); A.save(); render(); }, comValidate(c));
   };
   H.delCom = function (el) {
     var c = db.committees.filter(function (x) { return x.id === el.dataset.id; })[0];
     if (!A.confirm("حذف اللجنة " + c.no + "؟ الطلاب الموزعون عليها سيصبحون بدون لجنة.")) return;
     db.students.forEach(function (s) { if (String(s.committee) === String(c.no)) s.committee = ""; });
     db.committees = db.committees.filter(function (x) { return x !== c; }); A.save(); render();
-  };
-  H.distCom = function () {
-    var g = A.curGrade(), rs = A.ar2en($("#comStart").value), rc = A.ar2en($("#comCap").value);
-    var start = parseInt(rs, 10), cap = parseInt(rc, 10);
-    if (!/^\d+$/.test(rs) || start < 1) { A.toast("اكتب رقم أول لجنة"); return; }
-    if (!/^\d+$/.test(rc) || cap < 1) { A.toast("اكتب عدد الطلاب في اللجنة"); return; }
-    var list = A.studentsOf(g.id).slice();
-    if (!list.length) { A.toast("لا يوجد طلاب في هذا الصف"); return; }
-    if (list.every(function (s) { return /^\d+$/.test(s.seat || ""); })) list.sort(function (a, b) { return +a.seat - +b.seat; });
-    var count = Math.ceil(list.length / cap), last = start + count - 1, other = {};
-    db.students.forEach(function (s) { if (s.gradeId !== g.id && s.committee) other[s.committee] = s; });
-    for (var n = start; n <= last; n++) if (other[String(n)]) { A.toast("اللجنة " + n + " فيها طلاب من صف آخر. اختر رقم بداية آخر."); return; }
-    if (list.some(function (s) { return s.committee; }) && !A.confirm("سيتم استبدال توزيع هذا الصف على اللجان. متابعة؟")) return;
-    list.forEach(function (s, i) { s.committee = String(start + Math.floor(i / cap)); });
-    for (var k = start; k <= last; k++) {
-      var c = db.committees.filter(function (x) { return String(x.no) === String(k); })[0];
-      if (!c) db.committees.push({ id: A.uid(), no: String(k), place: "", cap: cap }); else c.cap = Math.max(+c.cap || 0, cap);
-    }
-    db.committees.sort(function (a, b) { return a.no - b.no; });
-    g.comStart = rs; g.comCap = rc; A.save(); A.toast("وُزّع " + list.length + " طالب على " + count + " لجنة (" + start + " إلى " + last + ")"); render();
   };
   H.clrCom = function () { if (!A.confirm("إلغاء توزيع هذا الصف على اللجان؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.committee = ""; }); A.save(); render(); };
 
@@ -983,7 +962,7 @@
   };
   // ---------- help
   V.help = function () {
-    return '<h2 class="ptitle">التعليمات</h2><div class="card"><ol class="steps plain"><li><b>بيانات المدرسة:</b> اكتب اسم المدرسة والإدارة، اختر المرحلة، وارفع الشعار.</li><li><b>الصفوف والمواد:</b> راجع المواد ودرجاتها (تقييمات وتحريري) لكل صف وعدّلها.</li><li><b>بيانات الطلاب:</b> أضف الطلاب أو استوردهم من ملف Excel بصيغة xlsx (حمّل النموذج الجاهز). الطلاب يُرتَّبون بنين ثم بنات وأبجديًا، والرقم القومي يملأ النوع وتاريخ الميلاد.</li><li><b>الجلوس واللجان:</b> اكتب رقم أول طالب للجلوس وللرقم السري ولأول لجنة، وتُرقَّم الأرقام بالتسلسل حتى آخر طالب.</li><li><b>رصد الدرجات:</b> اختر الصف والفصل الدراسي من الشريط العلوي، ثم التقييمات أو التحريري، واكتب الدرجات. Enter ينتقل للطالب التالي. في نفس الشاشة تكتب أيام غياب كل طالب في الفصلين.</li><li><b>الحضور:</b> اضبط أيام الدراسة للفصلين والحد الأدنى للحضور من الإعدادات. الطالب الذي يقل حضوره عن الحد الأدنى لا يُعدّ ناجحًا ويظهر ذلك منفصلًا عن الرسوب في الدرجات.</li><li><b>فحص الأخطاء:</b> راجع التكرار والنواقص قبل الطباعة.</li><li><b>النتيجة والإحصاء:</b> الترتيب والنجاح والرسوب والدور الثاني والمجموع السنوي.</li><li><b>المطبوعات:</b> شيت الكنترول، شهادات الدرجات، شهادات التقدير، بطاقات الجلوس، كشوف اللجان، أغلفة الأوراق، إخطارات أولياء الأمور.</li><li><b>النسخ الاحتياطي:</b> احفظ ملف نسخة بعد كل جلسة.</li></ol></div><div class="card warn"><b>تنبيه:</b> البيانات تُخزّن في هذا المتصفح فقط (كلمة المرور اختيارية من الإعدادات). أي شخص يفتح هذا الجهاز يرى الطلاب وأرقامهم القومية. لا تستخدم النظام على جهاز مشترك، وراجع مع إدارة المدرسة قواعد حفظ بيانات الطلاب.</div>';
+    return '<h2 class="ptitle">التعليمات</h2><div class="card"><ol class="steps plain"><li><b>بيانات المدرسة:</b> اكتب اسم المدرسة والإدارة، اختر المرحلة، وارفع الشعار.</li><li><b>الصفوف والمواد:</b> راجع المواد ودرجاتها (تقييمات وتحريري) لكل صف وعدّلها.</li><li><b>بيانات الطلاب:</b> أضف الطلاب أو استوردهم من ملف Excel بصيغة xlsx (حمّل النموذج الجاهز). الطلاب يُرتَّبون بنين ثم بنات وأبجديًا، والرقم القومي يملأ النوع وتاريخ الميلاد.</li><li><b>الجلوس واللجان:</b> اكتب رقم أول طالب للجلوس وللرقم السري، وتُرقَّم الأرقام بالتسلسل حتى آخر طالب. اللجان يدوية: اكتب رقم اللجنة لكل طالب وأضف اللجان بأرقامها ومقراتها.</li><li><b>رصد الدرجات:</b> اختر الصف والفصل الدراسي من الشريط العلوي، ثم التقييمات أو التحريري، واكتب الدرجات. Enter ينتقل للطالب التالي. في نفس الشاشة تكتب أيام غياب كل طالب في الفصلين.</li><li><b>الحضور:</b> اضبط أيام الدراسة للفصلين والحد الأدنى للحضور من الإعدادات. الطالب الذي يقل حضوره عن الحد الأدنى لا يُعدّ ناجحًا ويظهر ذلك منفصلًا عن الرسوب في الدرجات.</li><li><b>فحص الأخطاء:</b> راجع التكرار والنواقص قبل الطباعة.</li><li><b>النتيجة والإحصاء:</b> الترتيب والنجاح والرسوب والدور الثاني والمجموع السنوي.</li><li><b>المطبوعات:</b> شيت الكنترول، شهادات الدرجات، شهادات التقدير، بطاقات الجلوس، كشوف اللجان، أغلفة الأوراق، إخطارات أولياء الأمور.</li><li><b>النسخ الاحتياطي:</b> احفظ ملف نسخة بعد كل جلسة.</li></ol></div><div class="card warn"><b>تنبيه:</b> البيانات تُخزّن في هذا المتصفح فقط (كلمة المرور اختيارية من الإعدادات). أي شخص يفتح هذا الجهاز يرى الطلاب وأرقامهم القومية. لا تستخدم النظام على جهاز مشترك، وراجع مع إدارة المدرسة قواعد حفظ بيانات الطلاب.</div>';
   };
 
   // ---------- events

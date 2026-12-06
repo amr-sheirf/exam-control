@@ -605,10 +605,6 @@ var App = window.App = {};
       else if (at.fail) add("حضور", s, "نسبة الحضور " + at.pct + "% أقل من الحد الأدنى " + at.min + "% (غياب " + at.abs + " يوم من " + at.days + ") - لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026)");
     });
     if ((+db.settings.days1 || 0) + (+db.settings.days2 || 0) <= 0) out.push({ cat: "ناقص", id: "", name: "أيام الدراسة", msg: "أيام الدراسة للفصلين غير مضبوطة، وشرط الحضور لا يُحسب حتى تضبطها من الإعدادات" });
-    db.committees.forEach(function (c) {
-      var n = db.students.filter(function (s) { return String(s.committee) === String(c.no); }).length;
-      if (n > c.cap) out.push({ cat: "خطأ", id: "", name: "لجنة " + c.no, msg: "عدد الطلاب (" + n + ") أكبر من سعة اللجنة (" + c.cap + ")" });
-    });
     db.grades.forEach(function (g) {
       var subs = App.subjectsOf(g.id);
       subs.forEach(function (s) { if (s.inTotal && !App.minSet(s)) out.push({ cat: "ناقص", id: "", name: g.name + " - " + s.name, msg: "النهاية الصغرى للمادة غير مضبوطة (يُحسب النجاح مؤقتًا بنسبة " + (App.db.settings.passPct || 50) + "% افتراضيًا وليس قاعدة رسمية)" }); });
