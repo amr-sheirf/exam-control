@@ -805,6 +805,7 @@
           A.normScale(db);
           (db.students || []).forEach(function (x) { if (!x.status) x.status = "مستجد"; });
           var nn = A.normalizeMax(db);
+          A.resolveDecree(db); A.normSubjects(db);
           db.ui.dirty = 0; A.save(true); A.toast(nn ? "تم استرجاع النسخة وضبط النهاية العظمى للمواد على 100" : "تم استرجاع النسخة"); render();
         } catch (err) { alert("الملف غير صالح"); }
         }

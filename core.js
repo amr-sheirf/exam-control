@@ -71,6 +71,19 @@ var App = window.App = {};
     return n;
   };
 
+  // قواعد القرار مطبقة؟ القرار يخص الحلقة الابتدائية، وغياب الإعداد في ملف قديم يُحسم من المرحلة (لا يُعتبر مفعّلًا)
+  App.resolveDecree = function (d) {
+    var s = d.settings || (d.settings = {});
+    if (s.decree === true || s.decree === false) return s.decree;
+    s.decree = s.stage === "primary";
+    return s.decree;
+  };
+  App.decreeOn = function () {
+    var s = App.db.settings;
+    if (s.decree === true) return true;
+    if (s.decree === false) return false;
+    return s.stage === "primary";
+  };
   function blank() {
     return {
       v: 2,
@@ -103,6 +116,7 @@ var App = window.App = {};
     App.normScale(d);
     (d.students || []).forEach(function (s) { if (!s.status) s.status = "مستجد"; });
     var nn = App.normalizeMax(d); if (nn) d._norm = nn;
+    App.resolveDecree(d);
     App.normSubjects(d);
     return d;
   }
@@ -297,8 +311,6 @@ var App = window.App = {};
     var ex = per.t2 ? per.t2.w : null;
     return ex != null && ex + 1e-9 >= s.w * App.T2MIN / 100;
   }
-  // قواعد القرار مطبقة؟ والقرار يخص الحلقة الابتدائية
-  App.decreeOn = function () { return App.db.settings.decree !== false; };
   App.decreeCovered = function () { return App.db.settings.stage === "primary"; };
   function subTotals(st, s, terms) {
     var per = {}, miss = 0, abs = false;
