@@ -138,11 +138,15 @@
   };
 
   // ---- backups (same password as the account)
+  // كلمة المرور مفعّلة؟ (النسخة بتتشفّر بيها، ومن غيرها الملف JSON عادي)
+  A.protOn = function () { return !!record(); };
+  // يرجّع Promise بقيمة true لو الملف اتشفّر، وfalse لو الملف JSON عادي
   A.exportBackup = function () {
     var copy = JSON.parse(JSON.stringify(db)); copy.exportedAt = new Date().toISOString(); copy.app = "exam-control";
-    if (!sess) { A.download("control-backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(copy), "application/json"); return Promise.resolve(); }
+    if (!sess) { A.download("control-backup-" + new Date().toISOString().slice(0, 10) + ".json", JSON.stringify(copy), "application/json"); return Promise.resolve(false); }
     return seal(sess.key, JSON.stringify(copy)).then(function (x) {
       A.download("control-backup-" + new Date().toISOString().slice(0, 10) + ".enc.json", JSON.stringify({ app: "exam-control", enc: 1, salt: b64(sess.salt), iter: sess.iter, iv: x.iv, ct: x.ct }), "application/json");
+      return true;
     });
   };
   A.decryptBackup = function (f) {

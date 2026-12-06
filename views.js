@@ -894,7 +894,18 @@
   // ---------- backup
   V.backup = function () {
     var lb = db.ui.lastBackup ? new Date(db.ui.lastBackup).toLocaleString("ar-EG") : "لم تؤخذ نسخة بعد";
-    return '<h2 class="ptitle">النسخ الاحتياطي والاسترجاع</h2><div class="card"><p>البيانات محفوظة داخل المتصفح على هذا الجهاز فقط. إذا فعّلت كلمة المرور من الإعدادات فهي مشفّرة والنسخة الاحتياطية تُشفَّر بنفس الكلمة (ولا تُسترجع كلمة المرور إذا نُسيت). إذا مُسحت بيانات المتصفح أو تغير الجهاز تضيع. احفظ النسخة في مكان آمن.</p><p>آخر نسخة احتياطية: <b>' + esc(lb) + '</b></p><div class="toolbar"><button class="primary" data-act="backup">حفظ نسخة احتياطية (ملف)</button><button data-act="restore">استرجاع نسخة احتياطية</button><input type="file" id="fileRestore" accept=".json,application/json" hidden></div><p class="muted">ملف النسخة يحتوي أسماء وأرقام قومية للطلاب. لا ترسله لأحد ولا ترفعه على الإنترنت.</p></div>';
+    var prot = A.protOn();
+    var h = '<h2 class="ptitle">النسخ الاحتياطي والاسترجاع</h2>';
+    h += '<div class="card"><h3>النسخة الاحتياطية</h3><p>البيانات محفوظة داخل المتصفح على هذا الجهاز فقط. إذا مُسحت بيانات المتصفح أو تغير الجهاز تضيع. احفظ النسخة في مكان آمن.</p>';
+    if (prot) {
+      h += '<div class="warnbox ok"><b>كلمة المرور مفعّلة:</b> النسخة الاحتياطية تُشفَّر بنفس الكلمة، ولا تُسترجع كلمة المرور إذا نُسيت.</div>';
+    } else {
+      h += '<div class="warnbox"><b>كلمة المرور غير مفعّلة، فالنسخة الاحتياطية ملف JSON عادي غير مشفّر.</b> الملف ده فيه أسماء الطلاب وأرقامهم القومية ودرجاتهم، وأي حد يفتحه يقرأه كله. انقله على فلاشة أو قرص، ومتبعتوش على واتساب أو إيميل. لو عايز الملف يتشفّر، فعّل كلمة المرور من الإعدادات.</div>';
+    }
+    h += '<p>آخر نسخة احتياطية: <b>' + esc(lb) + '</b></p>';
+    h += '<div class="toolbar"><button class="primary" data-act="backup">حفظ نسخة احتياطية (ملف)</button><button data-act="restore">استرجاع نسخة احتياطية</button><input type="file" id="fileRestore" accept=".json,application/json" hidden></div></div>';
+    h += '<div class="card"><h3>الاسترجاع</h3><div class="warnbox"><b>الاسترجاع بيستبدل كل البيانات على الجهاز ده، مش بيضيف عليها.</b> أي طالب أو درجة أو لجنة اتسجلت بعد تاريخ النسخة هتضيع. لو عندك شغل جديد على الجهاز، نزّل نسخة منه الأول قبل ما تسترجع.</div><p class="muted">ملف النسخة يحتوي أسماء وأرقام قومية للطلاب. لا ترسله لأحد ولا ترفعه على الإنترنت.</p></div>';
+    return h;
   };
   V.backup_after = function () {
     $("#fileRestore").onchange = function (e) {
@@ -906,7 +917,7 @@
         function doApply(d) {
         try {
           if (!d || (d.v !== 2 && !Array.isArray(d.students))) throw 0;
-          if (!A.confirm("سيتم استبدال كل البيانات الحالية بالنسخة (" + (d.students || []).length + " طالب). متابعة؟")) return;
+          if (!A.confirm("استرجاع النسخة هيستبدل كل البيانات الحالية على هذا الجهاز (" + A.d(db.students.length) + " طالب) بالنسخة (" + A.d((d.students || []).length) + " طالب) — مش دمج. متابعة؟")) return;
           if (d.v !== 2) { var b = A.blank(); b.students = d.students.map(function (x) { x.id = x.id || A.uid(); return x; }); d = b; d.migrated = true; }
           Object.keys(db).forEach(function (k) { delete db[k]; }); Object.assign(db, d);
           var bl = A.blank(); Object.keys(bl).forEach(function (k) { if (db[k] == null) db[k] = bl[k]; });
@@ -925,9 +936,27 @@
     };
   };
   H.backup = function () {
-    A.exportBackup().then(function () { db.ui.lastBackup = Date.now(); db.ui.dirty = 0; A.save(true); A.toast("تم تنزيل النسخة الاحتياطية المشفرة"); render(); });
+    A.exportBackup().then(function (enc) {
+      db.ui.lastBackup = Date.now(); db.ui.dirty = 0; A.save(true);
+      A.toast(enc ? "تم تنزيل النسخة الاحتياطية المشفّرة بكلمة المرور"
+        : "تم تنزيل نسخة غير مشفّرة (ملف JSON عادي) فيها أسماء الطلاب وأرقامهم القومية ودرجاتهم. انقلها على فلاشة، ومتبعهاش على واتساب أو إيميل");
+      render();
+    });
   };
-  H.restore = function () { $("#fileRestore").click(); };
+  // الاسترجاع يستبدل كل البيانات: تحذير قبل اختيار الملف + عرض نسخة من البيانات الحالية
+  H.restore = function () {
+    var dlg = $("#dlg");
+    var n = db.students.length;
+    dlg.innerHTML = '<div class="mbody"><h3>استرجاع نسخة احتياطية</h3>' +
+      '<div class="warnbox"><b>الاسترجاع بيستبدل كل البيانات على الجهاز ده بالنسخة، ومش بيدمج.</b> البيانات الحالية (' + A.d(n) + ' طالب ودرجاتهم ولجانهم) هتتمسح وتتحل محلها النسخة.</div>' +
+      '<p class="muted">لو عندك شغل جديد على الجهاز، نزّل نسخة منه الأول.</p>' +
+      '<div class="actions"><button type="button" class="primary" id="bkFirst">تنزيل نسخة من البيانات الحالية الأول</button>' +
+      '<button type="button" id="bkPick">اختيار ملف النسخة</button><button type="button" id="bkCancel">إلغاء</button></div></div>';
+    dlg.showModal();
+    $("#bkCancel", dlg).onclick = function () { dlg.close(); };
+    $("#bkFirst", dlg).onclick = function () { H.backup(); };
+    $("#bkPick", dlg).onclick = function () { dlg.close(); $("#fileRestore").click(); };
+  };
 
   // ---------- settings
   function minCard() {

@@ -35,6 +35,10 @@ select,input,textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);
 .card h3{margin:0 0 10px}
 .card.warn{background:var(--card)8e6;border-color:#f0d58a}
 .card.okc{background:#eaf8f0;border-color:#9bd9b4}
+.warnbox{background:var(--vanilla-deep);border:1.5px solid var(--alert);border-inline-start:6px solid var(--alert);border-radius:10px;padding:10px 12px;margin:8px 0;color:var(--tx);font-size:14px;line-height:1.75}
+.warnbox b{color:var(--alert)}
+.warnbox.ok{border-color:var(--good);border-inline-start-color:var(--good);background:var(--card)}
+.warnbox.ok b{color:var(--good)}
 .banner{background:var(--card)8e6;border-bottom:1px solid #f0d58a;padding:8px 18px;font-size:14px}
 .grid,.grid3{display:grid;gap:10px}
 .grid{grid-template-columns:1fr 1fr}
