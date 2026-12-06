@@ -56,6 +56,45 @@ var App = window.App = {};
       grades: ["الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي"],
       subs: [["اللغة العربية", 40, 60, 1, 1, 50], ["اللغة الإنجليزية", 40, 60, 1, 1, 50], ["اللغة الأجنبية الثانية", 40, 60, 1, 1, 50], ["الرياضيات", 40, 60, 1, 1, 50], ["العلوم", 40, 60, 1, 1, 50], ["الدراسات الاجتماعية", 40, 60, 1, 1, 50]].concat(App.OUTSIDE) }
   };
+  // مواد كل صف في المرحلة الابتدائية - زي ما حددها مسئول الكنترول (الخطة الأسبوعية 2026/2027)
+  // أول وتاني وتالت: ست مواد. رابع وخامس وسادس: عشر مواد.
+  App.PRIMARY_PLAN = {
+    low: ["اللغة العربية", "الرياضيات", "اللغة الإنجليزية", "التربية الدينية", "التربية البدنية", "التوكاتسو"],
+    high: ["اللغة العربية", "الرياضيات", "اللغة الإنجليزية", "العلوم", "الدراسات الاجتماعية", "تكنولوجيا المعلومات (ICT)", "المجالات", "التربية الفنية", "الموسيقى", "التربية الدينية"]
+  };
+  // كل مادة من 100: النهاية الصغرى 50 إلا الدين 70
+  App.minFor = function (name) { return /دين/.test(String(name || "")) ? 70 : 50; };
+  // مادة خارج المجموع: تُرصد وتظهر بدرجاتها ولا تُضاف إلى المجموع ولا إلى النسبة
+  App.outOfTotal = function (name) { return /دين|بدني|فني|موسيق|توكاتسو|مجالات|تكنولوجيا المعلومات|مهارات مهنية/.test(String(name || "")); };
+  function planFor(d, g) {
+    if (!g || (d.settings || {}).stage !== "primary") return null;
+    var i = (d.grades || []).map(function (x) { return x.id; }).indexOf(g.id);
+    if (i < 0) return null;
+    return i < 3 ? App.PRIMARY_PLAN.low : App.PRIMARY_PLAN.high;
+  }
+  App.planFor = function (g) { return planFor(App.db, g); };
+  // يظبط مواد كل صف على خطته: يضيف الناقص، يرجّع المخفي اللي في الخطة، ويخفي اللي مش في الخطة (درجاته تفضل محفوظة)
+  App.applyPlan = function (d) {
+    var n = 0;
+    (d.grades || []).forEach(function (g) {
+      var plan = planFor(d, g); if (!plan) return;
+      var subs = (d.subjects || []).filter(function (x) { return x.gradeId === g.id; });
+      var want = {};
+      plan.forEach(function (name) {
+        want[name] = 1;
+        var x = subs.filter(function (y) { return y.name === name; })[0];
+        if (!x) {
+          d.subjects.push({ id: App.uid(), gradeId: g.id, name: name, a: 40, w: 60, min: App.minFor(name), inTotal: !App.outOfTotal(name), mustPass: !App.outOfTotal(name) });
+          n++;
+        } else {
+          x.min = App.minFor(name);
+          if (x.hidden) { delete x.hidden; n++; }
+        }
+      });
+      subs.forEach(function (x) { if (!want[x.name] && !x.hidden) { x.hidden = true; n++; } });
+    });
+    return n;
+  };
   App.EDU_TYPES = ["مدارس رسمية", "مدارس رسمية لغات", "مدارس رسمية متميزة لغات", "مدارس خاصة", "مدارس دولية", "تعليم فني", "مدارس تجريبية"];
   App.STATUSES = ["مستجد", "منقول", "معيد", "منقطع"];
   App.SCALE = [{ min: 85, label: "ممتاز", act: "أنشطة إثرائية" }, { min: 75, label: "جيد جدًا", act: "رعاية وتحفيز" }, { min: 65, label: "جيد", act: "رفع كفاءة" }, { min: 50, label: "مقبول", act: "رفع مستوى" }, { min: 0, label: "ضعيف", act: "أنشطة علاجية" }];
@@ -148,7 +187,7 @@ var App = window.App = {};
   };
   // المواد خارج المجموع: تُرصد وتظهر ولا تدخل المجموع. الدين نهايته الصغرى 70
   App.normSubjects = function (d) {
-    if ((d.settings.subsFix || 0) >= 3) return 0;
+    var firstRun = (d.settings.subsFix || 0) < 3, planRun = (d.settings.planFix || 0) < 1;
     var added = 0, kg = d.settings.stage === "kg";
     var hasMin = function (x) { return x.min != null && x.min !== "" && !isNaN(x.min); };
     var nk = function (n) { return String(n || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim(); };
@@ -157,18 +196,20 @@ var App = window.App = {};
       if (!subs.length || kg) return;
       subs.forEach(function (x) {
         if (/حاسب|تكنولوجيا المعلومات/.test(x.name)) x.name = "تكنولوجيا المعلومات (ICT)";
-        if (/دين/.test(x.name)) { x.min = 70; x.inTotal = false; x.mustPass = false; }
-        else if (/بدني|فني|توكاتسو|مجالات|موسيق|تكنولوجيا المعلومات/.test(x.name)) { x.inTotal = false; x.mustPass = false; if (!hasMin(x)) x.min = 50; }
-        else if (/عربي|انجليزي|إنجليزي|رياضيات|علوم|دراسات/.test(x.name) && !hasMin(x)) x.min = 50;
+        // النهاية الصغرى ثابتة: 50 لكل مادة والدين 70 — أي قيمة قديمة تتصلح
+        x.min = App.minFor(x.name);
+        if (App.outOfTotal(x.name)) { x.inTotal = false; x.mustPass = false; }
       });
-      App.OUTSIDE.forEach(function (o) {
+      // المرحلة الابتدائية بتاخد مواد خطتها بس، مش قايمة موحدة لكل الصفوف
+      if (firstRun && !planFor(d, g)) App.OUTSIDE.forEach(function (o) {
         var k = nk(o[0]);
         if (subs.some(function (x) { return nk(x.name) === k; })) return;
         d.subjects.push({ id: App.uid(), gradeId: g.id, name: o[0], a: o[1], w: o[2], min: o[5] == null ? null : o[5], inTotal: false, mustPass: false });
         added++;
       });
     });
-    d.settings.subsFix = 3;
+    if (firstRun) d.settings.subsFix = 3;
+    if (planRun) { added += App.applyPlan(d); d.settings.planFix = 1; }
     return added;
   };
   // ---- class statistics (his layout: مقيّدون / حاضرون / غائبون / ناجحون / له برنامج علاجي / النسبة)
@@ -304,7 +345,8 @@ var App = window.App = {};
     if (!g && db.grades.length) { g = db.grades[0]; db.ui.grade = g.id; }
     return g || null;
   };
-  App.subjectsOf = function (gid) { return App.db.subjects.filter(function (s) { return s.gradeId === gid; }); };
+  // مواد الصف الفعّالة فقط: المادة المخفية (مش في خطة الصف) درجاتها محفوظة لكن مش داخلة في أي حساب
+  App.subjectsOf = function (gid) { return App.db.subjects.filter(function (s) { return s.gradeId === gid && !s.hidden; }); };
   App.studentsOf = function (gid) {
     return App.db.students.filter(function (s) { return s.gradeId === gid; }).sort(App.cmpStudent);
   };
@@ -328,7 +370,7 @@ var App = window.App = {};
     var oldGrades = db.grades.slice();
     db.grades = st.grades.map(function (n, i) { return { id: "g" + (i + 1), name: n }; });
     db.subjects = [];
-    db.grades.forEach(function (g) { App.addDefaultSubjects(g.id, stage); });
+    db.grades.forEach(function (g, i) { App.addDefaultSubjects(g.id, stage, i); });
     if (!keepStudents) { db.students = []; db.marks = { t1: {}, t2: {}, r2: {} }; db.committees = []; }
     else db.students.forEach(function (s) { if (!App.grade(s.gradeId)) s.gradeId = db.grades[0].id; });
     db.ui.grade = db.grades[0].id;
@@ -345,8 +387,17 @@ var App = window.App = {};
     return { days: days, abs: abs, recorded: rec, pct: pct, min: min, fail: pct != null && pct + 1e-9 < min };
   };
 
-  App.addDefaultSubjects = function (gid, stage) {
-    var st = App.STAGES[stage || App.db.settings.stage]; if (!st) return;
+  App.addDefaultSubjects = function (gid, stage, idx) {
+    var stg = stage || App.db.settings.stage, st = App.STAGES[stg]; if (!st) return;
+    // المرحلة الابتدائية: كل صف بمواد خطته هو
+    if (stg === "primary") {
+      var i = idx == null ? App.db.grades.map(function (g) { return g.id; }).indexOf(gid) : idx;
+      var plan = i < 3 ? App.PRIMARY_PLAN.low : App.PRIMARY_PLAN.high;
+      plan.forEach(function (name) {
+        App.db.subjects.push({ id: App.uid(), gradeId: gid, name: name, a: 40, w: 60, min: App.minFor(name), inTotal: !App.outOfTotal(name), mustPass: !App.outOfTotal(name) });
+      });
+      return;
+    }
     st.subs.forEach(function (x) {
       App.db.subjects.push({ id: App.uid(), gradeId: gid, name: x[0], a: x[1], w: x[2], min: x[5] == null ? null : x[5], inTotal: x[3] === 0 ? false : true, mustPass: x[4] === 0 ? false : true });
     });

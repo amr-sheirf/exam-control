@@ -83,7 +83,7 @@
         else if (lim.getAttribute("src") !== lg) lim.setAttribute("src", lg);
       } else if (lim) bl.textContent = "ك";
     }
-    var nm = db.subjects.filter(function (s) { return s.inTotal && !A.minSet(s); }).length, mb = $("#minBanner");
+    var nm = db.subjects.filter(function (s) { return !s.hidden && s.inTotal && !A.minSet(s); }).length, mb = $("#minBanner");
     if (mb) { mb.hidden = !(nm && r !== "menu"); mb.innerHTML = nm ? '<b>تنبيه:</b> ' + nm + ' مادة بدون نهاية صغرى. يُستخدم مؤقتًا حد نجاح افتراضي ' + (db.settings.passPct || 50) + '% وهو ليس قاعدة رسمية، فالنتائج غير معتمدة حتى تضبط النهاية الصغرى لكل مادة. <a href="#settings" class="mini">ضبطها من الإعدادات</a>' : ""; }
     var dirty = db.ui.dirty > 0 && (Date.now() - db.ui.lastBackup > 36e5 * 12 || !db.ui.lastBackup);
     $("#bkBanner").hidden = !(dirty && db.students.length);
@@ -126,7 +126,7 @@
     }
     var steps = [
       ["بيانات المدرسة والمرحلة", !!(s.school && s.stage), "school"],
-      ["الصفوف والمواد ودرجاتها", db.subjects.length > 0, "subjects"],
+      ["الصفوف والمواد ودرجاتها", db.subjects.filter(function (x) { return !x.hidden; }).length > 0, "subjects"],
       ["إدخال بيانات الطلاب (" + A.d(n) + ")", n > 0, "students"],
       ["أرقام الجلوس والأرقام السرية (" + A.d(n ? Math.round(seat / n * 100) : 0) + "%)", n > 0 && seat === n, "seats"],
       ["توزيع الطلاب على اللجان (" + A.d(n ? Math.round(comm / n * 100) : 0) + "%)", n > 0 && comm === n, "seats"],
@@ -137,7 +137,7 @@
     ];
     var h = '<h2 class="ptitle">لوحة التحكم</h2>';
     if (!s.school) h += '<div class="card warn"><b>ابدأ من هنا:</b> سجّل بيانات المدرسة واختر المرحلة الدراسية وسيجهز النظام الصفوف والمواد تلقائيًا. <a class="btn primary" href="#school">بيانات المدرسة</a></div>';
-    h += '<div class="stats"><div class="stat"><b>' + A.d(n) + '</b><span>طالب</span></div><div class="stat"><b>' + A.d(db.grades.length) + '</b><span>صف</span></div><div class="stat"><b>' + A.d(db.subjects.length) + '</b><span>مادة (كل الصفوف)</span></div><div class="stat"><b>' + A.d(db.committees.length) + '</b><span>لجنة</span></div></div>';
+    h += '<div class="stats"><div class="stat"><b>' + A.d(n) + '</b><span>طالب</span></div><div class="stat"><b>' + A.d(db.grades.length) + '</b><span>صف</span></div><div class="stat"><b>' + A.d(db.subjects.filter(function (x) { return !x.hidden; }).length) + '</b><span>مادة (كل الصفوف)</span></div><div class="stat"><b>' + A.d(db.committees.length) + '</b><span>لجنة</span></div></div>';
     h += '<div class="card"><h3>خطوات تشغيل الكنترول</h3><ol class="steps">' + steps.map(function (x) {
       return '<li class="' + (x[1] ? "done" : "") + '"><a href="#' + x[2] + '">' + (x[1] ? "✔ " : "○ ") + x[0] + "</a></li>";
     }).join("") + "</ol></div>";
@@ -211,13 +211,23 @@
     });
     h += '</tbody><tfoot><tr><td colspan="2">المجموع الكلي (المواد التي تدخل في المجموع)</td><td>' + tA + "</td><td>" + tW + "</td><td>" + (tA + tW) + '</td><td colspan="4"></td></tr></tfoot></table></div>';
     if (!subs.length) h += '<p class="empty">لا توجد مواد لهذا الصف.</p>';
-    h += '<p class="note">الصفوف: ' + db.grades.map(function (x) { return esc(x.name); }).join(" - ") + ". النهاية الصغرى لكل مادة تُضبط هنا أو من صفحة الإعدادات، والتقديرات من الإعدادات.</p>";
+    var hid = db.subjects.filter(function (x) { return x.gradeId === g.id && x.hidden; });
+    if (hid.length) {
+      h += '<div class="card"><h3>مواد مش في خطة ' + esc(g.name) + '</h3><p class="note">المواد دي اتخفت لأنها مش في خطة الصف، ودرجاتها المرصودة محفوظة زي ما هي ومش داخلة في أي حساب. ترجعها لو محتاجها.</p>';
+      hid.forEach(function (x) {
+        h += '<div class="row"><span>' + esc(x.name) + ' <small class="muted">(' + A.d(x.a + x.w) + ' درجة)</small></span><button class="mini" data-act="unhideSub" data-id="' + x.id + '">إرجاع</button></div>';
+      });
+      h += "</div>";
+    }
+    if (db.settings.stage === "primary") h += '<p class="note">مواد كل صف: أول وتاني وتالت ابتدائي ست مواد (لغة عربية، رياضيات، لغة إنجليزية، تربية دينية، تربية بدنية، توكاتسو)، ورابع وخامس وسادس عشر مواد (لغة عربية، رياضيات، لغة إنجليزية، علوم، دراسات اجتماعية، تكنولوجيا المعلومات، مجالات، تربية فنية، موسيقى، تربية دينية).</p>';
+    h += '<p class="note">الصفوف: ' + db.grades.map(function (x) { return esc(x.name); }).join(" - ") + ". النهاية الصغرى ثابتة: 50 لكل مادة والدين 70، والتقديرات تُضبط من الإعدادات.</p>";
     h += '<p class="note">أي مادة يقل فيها الطالب عن نهايتها الصغرى (داخل المجموع أو خارجه) يكون له دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة. المادة بدون نهاية صغرى تُرصد ولا تُحاسب.</p>';
-    h += '<p class="note">المواد التي لا تدخل في المجموع (الدين، تكنولوجيا المعلومات، التربية البدنية، التربية الفنية، التوكاتسو، المجالات، الموسيقى) تُرصد وتظهر بدرجاتها وتقديرها في قسم منفصل بالنتيجة والشهادات وشيت الكنترول، ولا تُضاف إلى المجموع ولا إلى النسبة. نهاياتهم الصغرى: الدين 70، والباقي 50، وأي مادة يقل فيها الطالب عن نهايتها الصغرى يكون له دور ثانٍ فيها. النهاية العظمى لكل مادة 100.</p>';
+    var outs = allSubs.filter(function (x) { return !x.inTotal; });
+    if (outs.length) h += '<p class="note">المواد التي لا تدخل في المجموع في ' + esc(g.name) + ': ' + outs.map(function (x) { return esc(x.name); }).join("، ") + '. تُرصد وتظهر بدرجاتها وتقديرها في قسم منفصل بالنتيجة والشهادات وشيت الكنترول، ولا تُضاف إلى المجموع ولا إلى النسبة. النهاية الصغرى 50 لكل مادة إلا الدين 70، وأي مادة يقل فيها الطالب عن نهايتها الصغرى يكون له دور ثانٍ فيها. النهاية العظمى لكل مادة 100.</p>';
     return h;
   };
   function subFields() {
-    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات (المجموع مع التحريري = 100)", type: "number", ph: "40" }, { k: "w", label: "درجة التحريري (الباقي من 100)", type: "number", ph: "60" }, { k: "min", label: "النهاية الصغرى (حد النجاح في المادة) - اتركها فارغة إن لم تُحدد بعد", type: "number", ph: "غير مضبوطة" },
+    return [{ k: "name", label: "اسم المادة", req: 1, full: 1 }, { k: "a", label: "درجة التقييمات (المجموع مع التحريري = 100)", type: "number", ph: "40" }, { k: "w", label: "درجة التحريري (الباقي من 100)", type: "number", ph: "60" },
       { k: "inTotal", label: "تدخل في المجموع", type: "check" }];
   }
   function subValidate(o) {
@@ -226,20 +236,19 @@
     if (typeof a !== "number" || typeof w !== "number") return "الدرجات لازم تكون أرقام";
     if (a + w <= 0) return "النهاية العظمى لازم تكون أكبر من صفر";
     if (a + w !== A.MAXSUB) return "النهاية العظمى لكل مادة لازم تكون 100. المجموع الحالي " + (a + w) + " — عدّل التقييمات أو التحريري.";
-    var mn = o.min === "" ? 0 : A.num(o.min); if (typeof mn !== "number" || mn < 0 || mn > a + w) return "النهاية الصغرى رقم من صفر إلى النهاية العظمى (" + (a + w) + ")";
     return "";
   }
   H.addSub = function () {
     var g = A.curGrade();
     A.openForm("إضافة مادة", subFields(), { a: 40, w: 60, min: "", inTotal: true, mustPass: true }, function (o) {
-      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), min: o.min === "" ? null : A.num(o.min), inTotal: o.inTotal, mustPass: true });
+      db.subjects.push({ id: A.uid(), gradeId: g.id, name: o.name, a: A.num(o.a || "0"), w: A.num(o.w || "0"), min: A.minFor(o.name), inTotal: o.inTotal, mustPass: true });
       A.save(); render();
     }, subValidate);
   };
   H.editSub = function (el) {
     var s = db.subjects.filter(function (x) { return x.id === el.dataset.id; })[0];
     A.openForm("تعديل مادة", subFields(), Object.assign({}, s, { min: A.minSet(s) ? s.min : "" }), function (o) {
-      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.min = o.min === "" ? null : A.num(o.min); s.inTotal = o.inTotal; A.save(); render();
+      s.name = o.name; s.a = A.num(o.a || "0"); s.w = A.num(o.w || "0"); s.min = A.minFor(o.name); s.inTotal = o.inTotal; A.save(); render();
     }, subValidate);
   };
   H.delSub = function (el) {
@@ -255,6 +264,11 @@
     var a = db.subjects.indexOf(subs[i]), b = db.subjects.indexOf(subs[j]);
     var t = db.subjects[a]; db.subjects[a] = db.subjects[b]; db.subjects[b] = t; A.save(); render();
   }
+  H.unhideSub = function (el) {
+    var s = db.subjects.filter(function (x) { return x.id === el.dataset.id; })[0];
+    if (!s) return;
+    delete s.hidden; s.min = A.minFor(s.name); A.save(); A.toast("رجعت المادة " + s.name); render();
+  };
   H.upSub = function (el) { moveSub(el.dataset.id, -1); };
   H.dnSub = function (el) { moveSub(el.dataset.id, 1); };
   H.defSubs = function () {
@@ -291,7 +305,7 @@
       ids.forEach(function (id) {
         A.subjectsOf(id).forEach(function (s) { ["t1", "t2", "r2"].forEach(function (t) { Object.keys(db.marks[t]).forEach(function (k) { delete db.marks[t][k][s.id]; }); }); });
         db.subjects = db.subjects.filter(function (s) { return s.gradeId !== id; });
-        src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: id, name: s.name, a: s.a, w: s.w, min: A.minSet(s) ? s.min : null, inTotal: s.inTotal, mustPass: s.mustPass }); });
+        src.forEach(function (s) { db.subjects.push({ id: A.uid(), gradeId: id, name: s.name, a: s.a, w: s.w, min: A.minFor(s.name), inTotal: s.inTotal, mustPass: s.mustPass }); });
       });
       A.save(); dlg.close(); A.toast("تم نسخ المواد إلى " + names.join("، ")); render();
     };
@@ -938,19 +952,19 @@
 
   // ---------- settings
   function minCard() {
-    var h = '<div class="card"><h3>النهاية الصغرى (حد النجاح) لكل مادة</h3><p class="muted">النظام لا يفترض قاعدة رسمية: اكتب النهاية الصغرى لكل مادة حسب قرارات الوزارة. المادة غير المضبوطة تُحسب مؤقتًا بنسبة ' + (db.settings.passPct || 50) + '% افتراضيًا وتظهر تنبيهًا. الطالب ينجح في المادة إذا حصل على هذه الدرجة أو أكثر، ودرجة المادة السنوية = متوسط الفصلين من 100. المواد خارج المجموع لا تحتاج نهاية صغرى إلا إذا أردت متابعتها (الدين 70).</p>';
+    var h = '<div class="card"><h3>النهاية العظمى والصغرى لكل مادة</h3><p class="muted">قاعدة ثابتة في النظام: كل مادة من 100 (النهاية العظمى 100)، والنهاية الصغرى 50 لكل مادة إلا التربية الدينية 70. الطالب الذي يقل عن نهاية المادة الصغرى يكون له دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة. المادة خارج المجموع تُرصد وتظهر بدرجاتها ولا تُضاف إلى المجموع ولا إلى النسبة.</p>';
     if (!db.grades.length) return h + '<p class="empty">اختر المرحلة من «بيانات المدرسة» أولًا.</p></div>';
     h += '<div class="wrap"><table><thead><tr><th>الصف</th><th>المادة</th><th>النهاية العظمى</th><th>النهاية الصغرى</th></tr></thead><tbody>';
     db.grades.forEach(function (g) {
-      A.subjectsOf(g.id).filter(function (s) { return s.inTotal || A.minSet(s); }).forEach(function (s, i) {
-        h += '<tr' + (A.minSet(s) ? "" : ' class="nomin"') + "><td>" + (i ? "" : esc(g.name)) + "</td><td>" + esc(s.name) + "</td><td>" + (s.a + s.w) + '</td><td><input class="minin" data-min="' + s.id + '" inputmode="decimal" value="' + (A.minSet(s) ? s.min : "") + '" placeholder="غير مضبوطة" style="width:110px"></td></tr>';
+      A.subjectsOf(g.id).forEach(function (s, i) {
+        h += "<tr><td>" + (i ? "" : esc(g.name)) + "</td><td>" + esc(s.name) + "</td><td>" + (s.a + s.w) + "</td><td>" + A.d(A.minFor(s.name)) + "</td></tr>";
       });
     });
     return h + "</tbody></table></div></div>";
   }
   V.settings = function () {
     var s = db.settings;
-    var h = '<h2 class="ptitle">ضبط وتهيئة النظام</h2><div class="card"><h3>قواعد النجاح والحضور</h3><div class="grid3"><label>أيام الدراسة في الفصل الأول<input data-set="days1" data-n="1" value="' + (s.days1 || 0) + '"></label><label>أيام الدراسة في الفصل الثاني<input data-set="days2" data-n="1" value="' + (s.days2 || 0) + '"></label><label>الحد الأدنى للحضور %<input data-set="attMin" data-n="1" value="' + (s.attMin == null ? 70 : s.attMin) + '"></label><label class="chk"><input type="checkbox" data-set="indic"' + (s.indic ? " checked" : "") + '> عرض الأرقام بالهندية (٠١٢) في النتيجة والمطبوعات</label><label class="chk"><input type="checkbox" data-set="decree"' + (A.decreeOn() ? " checked" : "") + '> تطبيق قواعد قرار 151/2026 على هذه المرحلة</label></div><p class="muted">قرار 151/2026 (الحلقة الابتدائية): النجاح في المادة يحتاج 30% على الأقل من درجة امتحان نهاية الفصل الثاني مقابل نهايته العظمى (18 من 60 بالافتراضي)، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. أي مادة دون المستوى (أقل من نهايتها الصغرى) لها دور ثانٍ، ولو بقيت دون المستوى يعيد الطالب السنة. الحضور = (أيام الدراسة في الفصلين − أيام الغياب) ÷ أيام الدراسة. الطالب الذي يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة، ويظهر ذلك منفصلًا عن الرسوب في الدرجات. المواد خارج المجموع (الدين، تكنولوجيا المعلومات، التربية البدنية، الفنية، التوكاتسو، المجالات، الموسيقى) تُرصد وتظهر ولا تُضاف إلى المجموع أو النسبة، والدين نهايته الصغرى 70. راجع قرارات الوزارة والإدارة التعليمية لصفك. النهاية الصغرى لكل مادة تُضبط في الجدول التالي.</p></div>';
+    var h = '<h2 class="ptitle">ضبط وتهيئة النظام</h2><div class="card"><h3>قواعد النجاح والحضور</h3><div class="grid3"><label>أيام الدراسة في الفصل الأول<input data-set="days1" data-n="1" value="' + (s.days1 || 0) + '"></label><label>أيام الدراسة في الفصل الثاني<input data-set="days2" data-n="1" value="' + (s.days2 || 0) + '"></label><label>الحد الأدنى للحضور %<input data-set="attMin" data-n="1" value="' + (s.attMin == null ? 70 : s.attMin) + '"></label><label class="chk"><input type="checkbox" data-set="indic"' + (s.indic ? " checked" : "") + '> عرض الأرقام بالهندية (٠١٢) في النتيجة والمطبوعات</label><label class="chk"><input type="checkbox" data-set="decree"' + (A.decreeOn() ? " checked" : "") + '> تطبيق قواعد قرار 151/2026 على هذه المرحلة</label></div><p class="muted">قرار 151/2026 (الحلقة الابتدائية): النجاح في المادة يحتاج 30% على الأقل من درجة امتحان نهاية الفصل الثاني مقابل نهايته العظمى (18 من 60 بالافتراضي)، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. أي مادة دون المستوى (أقل من نهايتها الصغرى) لها دور ثانٍ، ولو بقيت دون المستوى يعيد الطالب السنة. الحضور = (أيام الدراسة في الفصلين − أيام الغياب) ÷ أيام الدراسة. الطالب الذي يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة، ويظهر ذلك منفصلًا عن الرسوب في الدرجات. كل مادة من 100: النهاية العظمى 100 والنهاية الصغرى 50 إلا الدين 70، وده مطبق على كل مادة في كل صف. المواد خارج المجموع (الدين، تكنولوجيا المعلومات، التربية البدنية، الفنية، التوكاتسو، المجالات، الموسيقى) تُرصد وتظهر ولا تُضاف إلى المجموع أو النسبة. راجع قرارات الوزارة والإدارة التعليمية لصفك.</p></div>';
     h += minCard();
     h += '<div class="card"><h3>التقديرات والإجراء المقترح لكل تقدير</h3><div class="wrap"><table><thead><tr><th>التقدير</th><th>من نسبة %</th><th>الإجراء المقترح</th><th></th></tr></thead><tbody>';
     s.scale.forEach(function (x, i) { h += '<tr><td><input data-sc="l" data-i="' + i + '" value="' + esc(x.label) + '"></td><td><input data-sc="m" data-i="' + i + '" value="' + x.min + '" style="width:90px"></td><td><input data-sc="a" data-i="' + i + '" value="' + esc(x.act || "") + '" placeholder="مثال: أنشطة إثرائية" style="width:100%"></td><td><button class="mini del" data-act="delScale" data-i="' + i + '">حذف</button></td></tr>'; });
@@ -998,12 +1012,6 @@
         A.toast("عدد أيام غياب صحيح" + (dys ? " (من صفر إلى " + dys + ")" : "")); t.value = st[f] == null ? "" : st[f]; return;
       }
       st[f] = v; A.save(); render();
-    }
-    else if (t.hasAttribute("data-min")) {
-      var sb = db.subjects.filter(function (x) { return x.id === t.dataset.min; })[0], mv = t.value.trim() === "" ? null : A.num(t.value);
-      if (sb && mv === null) { sb.min = null; A.save(); renderShell(); A.toast("أُزيلت النهاية الصغرى"); return; }
-      if (!sb || typeof mv !== "number" || mv < 0 || mv > sb.a + sb.w) { A.toast("النهاية الصغرى من صفر إلى " + (sb ? sb.a + sb.w : "")); t.value = sb ? (A.minSet(sb) ? sb.min : "") : ""; return; }
-      sb.min = mv; A.save(); renderShell(); A.toast("تم حفظ النهاية الصغرى");
     }
     else if (t.hasAttribute("data-set")) {
 
