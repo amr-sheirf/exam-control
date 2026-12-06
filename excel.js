@@ -182,11 +182,11 @@
       { h: "النوع", k: "gender", t: "t", w: 8 },
       { h: "الديانة", k: "religion", t: "t", w: 9 },
       { h: "حالة القيد", k: "status", t: "t", w: 10 },
-      { h: "رقم", h2: "اللجنة", k: "committee", t: "t", w: 9 },
-      { h: "الرقم السري", h2: "نصف العام", k: "secret", t: "t", w: 11 },
+      { h: "رقم", h2: "اللجنة", k: "committee", t: "t", w: 10 },
+      { h: "الرقم السري", h2: "نصف العام", k: "secret", t: "t", w: 14 },
       { h: "مقر اللجنة", k: "commPlace", t: "t", w: 13 },
       { h: "الرقم القومي", k: "nid", t: "t", w: 19 },
-      { h: "الرقم السري", h2: "آخر العام", k: "secret2", t: "t", w: 11 },
+      { h: "الرقم السري", h2: "آخر العام", k: "secret2", t: "t", w: 14 },
       { h: "الكود", k: "code", t: "t", w: 12 },
       { h: "الدمج", k: "merge", t: "t", w: 10 }
     ],
@@ -238,7 +238,7 @@
     A.stuRows(list, cols).forEach(function (r) { rows.push(r); });
     return {
       name: name, cols: cols.map(function (c) { return c.w; }), rows: rows,
-      h: { 0: 26, 1: 34 }, merges: ["A1:" + last + "1"], freeze: 2, filterRow: 2, printTitles: 2,
+      h: { 0: 26, 1: 42 }, merges: ["A1:" + last + "1"], freeze: 2, filterRow: 2, printTitles: 2,
       landscape: false, header: title, footer: "صفحة &P من &N"
     };
   }
