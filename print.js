@@ -94,6 +94,8 @@
   }
   function certOne(g, st, term) {
     var c = A.calc(st, term), s = db.settings;
+    // شهادة الفصل الأول: أربعة أعمدة فقط - المادة، الدرجة، التقدير، الإجراء
+    var four = term === "t1";
     var h = '<section class="pg certx"><div class="cx-inner">' +
       '<span class="cnr c1"></span><span class="cnr c2"></span><span class="cnr c3"></span><span class="cnr c4"></span>' +
       certHead(term) +
@@ -103,7 +105,9 @@
       '<table class="cx-info"><tr><th>اسم الطالب</th><td>' + esc(st.name) + '</td><th>رقم الجلوس</th><td>' + A.d(esc(st.seat)) + "</td></tr>" +
       "<tr><th>الفصل</th><td>" + A.d(esc(st.cls)) + "</td><th>الرقم السري</th><td>" + A.d(esc(st.secret)) + "</td></tr></table>" +
       (function () { var at = c.att || A.att(st); return !at.recorded ? '<div class="cx-att">نسبة الحضور: <b>—</b> (لم تُسجل أيام الغياب)</div>' : '<div class="cx-att">نسبة الحضور: <b>' + A.d(at.pct) + "%</b> (غياب " + A.d(at.abs) + " يوم من " + A.d(at.days) + ")" + (at.fail ? ' - <b class="neg">أقل من الحد الأدنى ' + A.d(at.min) + "%</b>" : "") + "</div>"; })() +
-      '<table class="cx-tab' + (c.rows.length > 8 ? " many" : "") + '"><thead><tr><th>المادة الدراسية</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>درجة الطالب</th><th>التقدير / الحالة</th></tr></thead><tbody>';
+      '<table class="cx-tab' + (c.rows.length > 8 ? " many" : "") + '"><thead><tr>' + (four
+        ? "<th>المادة</th><th>الدرجة</th><th>التقدير</th><th>الإجراء</th>"
+        : "<th>المادة الدراسية</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>درجة الطالب</th><th>التقدير / الحالة</th>") + "</tr></thead><tbody>";
     var minSum = 0, minAll = true;
     function certRow(r) {
       var lbl = "", cls = "";
@@ -114,20 +118,29 @@
       var mv = "";
       if (A.minSet(r.sub)) { mv = A.d(A.r1(App.minOf(r.sub))); if (r.sub.inTotal) minSum += App.minOf(r.sub); }
       else if (r.sub.inTotal) minAll = false;
+      if (four) {
+        var pc = r.t == null ? null : (r.max ? r.t / r.max * 100 : 0);
+        var gd = pc == null ? "" : (r.pass === false ? "دون المستوى" : A.gradeLabel(pc));
+        var ac = pc == null ? "" : A.gradeAct(pc);
+        var neg = r.pass === false ? ' class="neg"' : "";
+        return "<tr><td>" + esc(r.sub.name) + "</td><td><b>" + (r.t == null ? "" : A.d(r.t)) + "</b></td><td" + neg + ">" + esc(gd) + "</td><td" + neg + ">" + esc(ac) + "</td></tr>";
+      }
       return "<tr><td>" + esc(r.sub.name) + "</td><td>" + A.d(r.max) + "</td><td>" + mv + "</td><td><b>" + (r.t == null ? "" : A.d(r.t)) + "</b></td><td" + cls + ">" + esc(lbl) + "</td></tr>";
     }
     c.rows.filter(function (r) { return r.sub.inTotal; }).forEach(function (r) { h += certRow(r); });
     var outs = c.rows.filter(function (r) { return !r.sub.inTotal; });
     if (outs.length) {
-      h += '<tr class="sep"><td colspan="5">مواد خارج المجموع (لا تُضاف إلى المجموع الكلي ولا إلى النسبة)</td></tr>';
+      h += '<tr class="sep"><td colspan="' + (four ? 4 : 5) + '">مواد خارج المجموع (لا تُضاف إلى المجموع الكلي ولا إلى النسبة)</td></tr>';
       outs.forEach(function (r) { h += certRow(r); });
     }
     h += "</tbody>";
     if (term !== "r2") {
-      h += '<tfoot><tr><td>المجموع الكلي للدرجات</td><td>' + A.d(c.max) + "</td><td>" + (minAll ? A.d(A.r1(minSum)) : "—") + "</td><td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "%</td></tr></tfoot>";
+      h += four
+        ? '<tfoot><tr><td>المجموع الكلي للدرجات</td><td>' + A.d(c.total) + " من " + A.d(c.max) + "</td><td>" + A.d(c.pct) + '%</td><td></td></tr></tfoot>'
+        : '<tfoot><tr><td>المجموع الكلي للدرجات</td><td>' + A.d(c.max) + "</td><td>" + (minAll ? A.d(A.r1(minSum)) : "—") + "</td><td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "%</td></tr></tfoot>";
     }
     h += "</table>";
-    if (term !== "r2" && c.fails.length) h += '<div class="cx-att">المواد دون المستوى: <b>' + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "</b> - له دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة (قرار 151/2026).</div>";
+    if (term !== "r2" && !four && c.fails.length) h += '<div class="cx-att">المواد دون المستوى: <b>' + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "</b> - له دور ثانٍ فيها، ولو بقي دون المستوى يعيد السنة (قرار 151/2026).</div>";
     var atc = c.att || A.att(st);
     if (atc.fail) h += '<div class="cx-att">لا يُنقل الطالب للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026).</div>';
     var pill = c.result === "ناجح" && term === "yr" ? "ناجح ومنقول للصف الأعلى" : c.result;
@@ -136,9 +149,14 @@
       : !c.complete ? "لم تُرصد جميع الدرجات بعد، والنتيجة غير نهائية."
       : (c.att && c.att.fail && !c.fails.length) ? "الطالب لم يستوفِ شرط الحضور المطلوب (" + A.d(c.att.min) + "%)، ولا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة."
       : c.fails.length ? "" : "برجاء مراجعة الكنترول بخصوص النتيجة.";
-    h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b>" + (A.gradeAct(c.pct) ? '<i class="cx-act">' + esc(A.gradeAct(c.pct)) + "</i>" : "") + "</div>" +
-      '<div><span>النتيجة النهائية</span><b class="cx-pill2' + (good ? "" : " bad") + '">' + esc(pill) + "</b></div>" +
-      (msg ? '<div class="cx-msg">' + esc(msg) + "</div>" : "") + "</div>";
+    if (four) {
+      // شهادة الفصل الأول: التقدير والإجراء فقط، بلا نتيجة نهائية ولا دور ثانٍ
+      h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b>" + (A.gradeAct(c.pct) ? '<i class="cx-act">' + esc(A.gradeAct(c.pct)) + "</i>" : "") + "</div></div>";
+    } else {
+      h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b>" + (A.gradeAct(c.pct) ? '<i class="cx-act">' + esc(A.gradeAct(c.pct)) + "</i>" : "") + "</div>" +
+        '<div><span>النتيجة النهائية</span><b class="cx-pill2' + (good ? "" : " bad") + '">' + esc(pill) + "</b></div>" +
+        (msg ? '<div class="cx-msg">' + esc(msg) + "</div>" : "") + "</div>";
+    }
     h += '<div class="cx-sigs"><div><b>رئيس لجنة النظام والمراقبة</b><i>' + esc(s.controlHead || "") + '</i><span class="cx-dots"></span></div>' +
       '<div><b>مسئول شئون الطلاب</b><i>' + esc(s.dataOfficer || "") + '</i><span class="cx-dots"></span></div>' +
       '<div><b>يعتمد.. مدير المدرسة</b><i>' + esc(s.principal || "") + '</i><span class="cx-dots"></span></div></div>';
