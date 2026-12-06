@@ -276,7 +276,7 @@
   H.doPrint = function () {
     if (!state.pdoc) { A.toast("اختر المطبوع أولًا"); return; }
     gen(); $("#printArea").innerHTML = $("#pv").innerHTML;
-    window.print();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { window.print(); }); else window.print();
   };
   document.addEventListener("change", function (e) {
     var t = e.target, map = { psub: "psub", pcom: "pcom", pstu: "pstu", ptop: "ptop" };
