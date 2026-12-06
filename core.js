@@ -60,7 +60,7 @@ var App = window.App = {};
   // أول وتاني وتالت: ست مواد. رابع وخامس وسادس: عشر مواد.
   App.PRIMARY_PLAN = {
     low: ["اللغة العربية", "الرياضيات", "اللغة الإنجليزية", "التربية الدينية", "التربية البدنية", "التوكاتسو"],
-    high: ["اللغة العربية", "الرياضيات", "اللغة الإنجليزية", "العلوم", "الدراسات الاجتماعية", "تكنولوجيا المعلومات (ICT)", "المجالات", "التربية الفنية", "الموسيقى", "التربية الدينية"]
+    high: ["اللغة العربية", "الرياضيات", "اللغة الإنجليزية", "العلوم", "الدراسات الاجتماعية", "تكنولوجيا المعلومات (ICT)", "المجالات", "التربية الفنية", "الموسيقى", "التربية الدينية", "التربية البدنية"]
   };
   // كل مادة من 100: النهاية الصغرى 50 إلا الدين 70
   App.minFor = function (name) { return /دين/.test(String(name || "")) ? 70 : 50; };
@@ -187,7 +187,7 @@ var App = window.App = {};
   };
   // المواد خارج المجموع: تُرصد وتظهر ولا تدخل المجموع. الدين نهايته الصغرى 70
   App.normSubjects = function (d) {
-    var firstRun = (d.settings.subsFix || 0) < 3, planRun = (d.settings.planFix || 0) < 1;
+    var firstRun = (d.settings.subsFix || 0) < 3, planRun = (d.settings.planFix || 0) < 2;  // 2: بعد إضافة التربية البدنية للصفوف 4-6
     var added = 0, kg = d.settings.stage === "kg";
     var hasMin = function (x) { return x.min != null && x.min !== "" && !isNaN(x.min); };
     var nk = function (n) { return String(n || "").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/\s+/g, " ").trim(); };
@@ -209,7 +209,7 @@ var App = window.App = {};
       });
     });
     if (firstRun) d.settings.subsFix = 3;
-    if (planRun) { added += App.applyPlan(d); d.settings.planFix = 1; }
+    if (planRun) { added += App.applyPlan(d); d.settings.planFix = 2; }
     return added;
   };
   // ---- class statistics (his layout: مقيّدون / حاضرون / غائبون / ناجحون / له برنامج علاجي / النسبة)
