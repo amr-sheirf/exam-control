@@ -133,11 +133,12 @@
     var pill = c.result === "ناجح" && term === "yr" ? "ناجح ومنقول للصف الأعلى" : c.result;
     var good = c.result === "ناجح";
     var msg = good ? "نهنئ الطالب / الطالبة على تفوقه واجتيازه جميع المواد الدراسية بنجاح."
+      : !c.complete ? "لم تُرصد جميع الدرجات بعد، والنتيجة غير نهائية."
       : (c.att && c.att.fail && !c.fails.length) ? "الطالب لم يستوفِ شرط الحضور المطلوب (" + A.d(c.att.min) + "%)، ولا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة."
-      : c.complete ? "برجاء مراجعة الكنترول بخصوص المواد التي لم تُجتز." : "لم تُرصد جميع الدرجات بعد، والنتيجة غير نهائية.";
+      : c.fails.length ? "" : "برجاء مراجعة الكنترول بخصوص النتيجة.";
     h += '<div class="cx-result"><div><span>التقدير العام للطالب</span><b>' + (c.grade ? esc(c.grade) : "—") + "</b>" + (A.gradeAct(c.pct) ? '<i class="cx-act">' + esc(A.gradeAct(c.pct)) + "</i>" : "") + "</div>" +
       '<div><span>النتيجة النهائية</span><b class="cx-pill2' + (good ? "" : " bad") + '">' + esc(pill) + "</b></div>" +
-      '<div class="cx-msg">' + esc(msg) + "</div></div>";
+      (msg ? '<div class="cx-msg">' + esc(msg) + "</div>" : "") + "</div>";
     h += '<div class="cx-sigs"><div><b>رئيس لجنة النظام والمراقبة</b><i>' + esc(s.controlHead || "") + '</i><span class="cx-dots"></span></div>' +
       '<div><b>مسئول شئون الطلاب</b><i>' + esc(s.dataOfficer || "") + '</i><span class="cx-dots"></span></div>' +
       '<div><b>يعتمد.. مدير المدرسة</b><i>' + esc(s.principal || "") + '</i><span class="cx-dots"></span></div></div>';
