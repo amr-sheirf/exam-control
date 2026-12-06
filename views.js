@@ -198,8 +198,11 @@
   V.subjects = function () {
     var g = A.curGrade();
     if (!g) return '<h2 class="ptitle">الصفوف والمواد</h2>' + needGrade("اختر المرحلة الدراسية أولًا لإنشاء الصفوف.");
-    var subs = A.subjectsOf(g.id), tA = 0, tW = 0;
+    var allSubs = A.subjectsOf(g.id), tA = 0, tW = 0;
+    var subs = A.lstApply("subjects", allSubs, { name: function (x) { return x.name; }, get: function (x, k) { return k === "inTotal" ? (x.inTotal ? "1" : "0") : x[k]; } });
     var h = '<h2 class="ptitle">الصفوف والمواد - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addSub">+ إضافة مادة</button><button data-act="defSubs">استعادة المواد الافتراضية</button><button data-act="copySubs">نسخ المواد لصف آخر</button><button data-act="renGrade">تعديل اسم الصف</button></div>';
+    h += A.lstBar("subjects", { filters: [{ k: "inTotal", label: "داخل المجموع", opts: [{ v: "1", l: "نعم" }, { v: "0", l: "لا" }], cls: "teal" }] });
+    h += '<div class="lcount">' + A.d(subs.length) + " من " + A.d(allSubs.length) + " مادة</div>";
     h += '<div class="wrap"><table><thead><tr><th>م</th><th>المادة</th><th>درجة التقييمات</th><th>درجة التحريري</th><th>النهاية العظمى</th><th>النهاية الصغرى</th><th>تدخل في المجموع</th><th>إجراءات</th></tr></thead><tbody>';
     subs.forEach(function (s, i) {
       if (s.inTotal) { tA += s.a; tW += s.w; }
@@ -298,6 +301,23 @@
     A.openForm("اسم الصف", [{ k: "name", label: "الاسم", req: 1, full: 1 }], g, function (o) { g.name = o.name; A.save(); render(); });
   };
 
+  // قيم متميزة لخانة تصفية (أرقام الجلوس، الأرقام السرية...)
+  function uniqVals(list, key) {
+    var seen = {}, out = [];
+    list.forEach(function (x) { var v = x[key]; if (v == null || v === "" || seen[String(v)]) return; seen[String(v)] = 1; out.push({ v: String(v), l: String(v) }); });
+    out.sort(function (a, b) { return String(a.v).localeCompare(String(b.v), "en", { numeric: true }); });
+    return out;
+  }
+  function stuFilters(g, list) {
+    return [
+      { k: "cls", label: "الفصل", opts: classesOf(g.id), cls: "orange" },
+      { k: "gender", label: "النوع", opts: [{ v: "ذكر", l: "ذكر" }, { v: "أنثى", l: "أنثى" }], cls: "pink" },
+      { k: "religion", label: "الديانة", opts: [{ v: "مسلم", l: "مسلم" }, { v: "مسيحي", l: "مسيحي" }], cls: "purple" },
+      { k: "status", label: "حالة القيد", opts: A.STATUSES.map(function (v) { return { v: v, l: v }; }), cls: "orange" },
+      { k: "seat", label: "رقم الجلوس", opts: uniqVals(list, "seat"), cls: "blue" },
+      { k: "secret", label: "الرقم السري", opts: uniqVals(list, "secret"), cls: "blue" }
+    ];
+  }
   // ---------- students
   function stuFields() {
     return [
@@ -342,26 +362,23 @@
   V.students = function () {
     var g = A.curGrade();
     if (!g) return '<h2 class="ptitle">بيانات الطلاب</h2>' + needGrade("اختر المرحلة الدراسية أولًا.");
-    var all = A.studentsOf(g.id), q = A.ar2en(state.sq).toLowerCase();
-    var list = all.filter(function (x) {
-      if (state.sc && x.cls !== state.sc) return false;
-      var at = A.att(x);
-      if (state.sa === "low" && !at.fail) return false;
-      if (state.sa === "ok" && (at.pct == null || at.fail)) return false;
-      if (state.sa === "none" && at.recorded) return false;
-      var hay = [x.name, x.code, x.nid, x.seat, x.secret, x.secret2, x.committee, x.commPlace, x.pres, x.page, x.damgh, x.cls].join(" ");
-      if (q && hay.toLowerCase().indexOf(q) < 0) return false;
-      return true;
+    var all = A.studentsOf(g.id);
+    var list = A.lstApply("students", all, {
+      name: function (x) { return x.name; }, type: A.stuType,
+      get: function (x, k) { if (k === "att") { var at = A.att(x); return at.fail ? "low" : (at.recorded ? "ok" : "none"); } return x[k]; }
     });
     var h = '<h2 class="ptitle">بيانات الطلاب - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addStu">+ إضافة طالب</button><button data-act="impStu">استيراد من ملف Excel (xlsx)</button><button data-act="expStu">تصدير Excel</button><button data-act="pdfStu">تصدير PDF</button><button data-act="tplStu">تحميل نموذج الاستيراد (xlsx)</button></div>';
-    h += '<div class="bar"><input id="sq" type="search" placeholder="بحث بالاسم أو الكود أو الرقم القومي أو الدمغ أو رقم الجلوس..." value="' + esc(state.sq) + '"><select id="sc">' + opt(classesOf(g.id), state.sc, "كل الفصول") + '</select><select id="sa">' + opt([{ v: "low", l: "أقل من الحد الأدنى للحضور" }, { v: "ok", l: "مستوفٍ للحضور" }, { v: "none", l: "غياب غير مسجل" }], state.sa, "كل الطلاب (الحضور)") + '</select><span class="count">عدد الطلاب: ' + list.length + " من " + all.length + "</span></div>";
+    var f = stuFilters(g, all);
+    f.push({ k: "att", label: "الحضور", opts: [{ v: "low", l: "أقل من الحد الأدنى" }, { v: "ok", l: "مستوفٍ" }, { v: "none", l: "غير مسجل" }], cls: "teal" });
+    h += A.lstBar("students", { filters: f });
+    h += '<div class="lcount">عدد الطلاب: ' + A.d(list.length) + " من " + A.d(all.length) + "</div>";
     var cols = A.SCHEMA.students;
     h += '<div class="wrap"><table class="wide stu"><thead><tr>' +
       cols.map(function (c) { return "<th>" + (c.h2 ? esc(c.h) + "<br>" + esc(c.h2) : esc(c.h)) + "</th>"; }).join("") +
       "<th>إجراءات</th></tr></thead><tbody>";
     list.forEach(function (x, i) {
       h += "<tr>" + cols.map(function (c) {
-        if (c.k === "_i") return "<td>" + (i + 1) + "</td>";
+        if (c.k === "_i") return "<td>" + A.d(i + 1) + "</td>";
         return "<td>" + esc(x[c.k] == null ? "" : x[c.k]) + "</td>";
       }).join("") +
         '<td class="acts"><button class="mini" data-act="editStu" data-id="' + x.id + '">تعديل</button><button class="mini del" data-act="delStu" data-id="' + x.id + '">حذف</button></td></tr>';
@@ -548,8 +565,10 @@
     h += '<div class="card"><h3>1) أرقام الجلوس</h3><div class="row"><label>رقم جلوس أول طالب<input id="seatStart" inputmode="numeric" value="' + esc(g.seatStart || "") + '" placeholder="مثال: 1"></label><button class="primary" data-act="genSeats">ترقيم الجلوس بالتسلسل</button><button data-act="clrSeats">مسح أرقام الجلوس</button></div></div>';
     h += '<div class="card"><h3>2) الأرقام السرية</h3><div class="row"><label>الرقم السري لأول طالب<input id="secStart" inputmode="numeric" value="' + esc(g.secretStart || "") + '" placeholder="مثال: 50"></label><button class="primary" data-act="genSecrets">ترقيم سري بالتسلسل</button><button data-act="clrSecrets">مسح الأرقام السرية</button></div></div>';
     h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><div class="row"><label>رقم أول لجنة<input id="comStart" inputmode="numeric" value="' + esc(g.comStart || "") + '" placeholder="مثال: 1"></label><label>عدد الطلاب في اللجنة<input id="comCap" inputmode="numeric" value="' + esc(g.comCap || "") + '" placeholder="مثال: 20"></label><button class="primary" data-act="distCom">توزيع بالتسلسل على اللجان</button></div><p class="muted">يوزَّع طلاب الصف بترتيب أرقام الجلوس: أول مجموعة في اللجنة الأولى، ثم اللجنة التالية بالتسلسل حتى آخر طالب.</p>';
+    h += A.lstBar("committees", { filters: [] });
+    h += '<div class="lcount">' + A.d(db.committees.length) + " لجنة</div>";
     h += '<div class="wrap"><table><thead><tr><th>رقم اللجنة</th><th>المقر</th><th>السعة</th><th>عدد طلاب هذا الصف</th><th>إجمالي الطلاب</th><th>إجراءات</th></tr></thead><tbody>';
-    db.committees.forEach(function (c) {
+    A.lstApply("committees", db.committees, { name: function (c) { return (c.place || "") + " " + (c.no || ""); }, type: function (c) { return 0; } }).forEach(function (c) {
       var mine = list.filter(function (s) { return String(s.committee) === String(c.no); }).length;
       var tot = db.students.filter(function (s) { return String(s.committee) === String(c.no); }).length;
       h += "<tr><td>" + esc(c.no) + "</td><td>" + esc(c.place) + "</td><td>" + c.cap + "</td><td>" + mine + '</td><td class="' + (tot > c.cap ? "bad" : "") + '">' + tot + '</td><td><button class="mini" data-act="editCom" data-id="' + c.id + '">تعديل</button><button class="mini del" data-act="delCom" data-id="' + c.id + '">حذف</button></td></tr>';
@@ -626,15 +645,12 @@
     var subs = A.subjectsOf(g.id);
     if (!subs.length) return '<h2 class="ptitle">رصد الدرجات</h2>' + needGrade("لا توجد مواد لهذا الصف.");
     var mode = db.ui.mode, isR2 = term === "r2";
-    var list = A.studentsOf(g.id).filter(function (s) {
-      if (state.mc && s.cls !== state.mc) return false;
-      if (isR2 && A.calc(s, "yr").result !== "دور ثان") return false;
-      var q = A.ar2en(state.mq).toLowerCase();
-      return !q || (s.name + " " + s.nid + " " + s.seat).toLowerCase().indexOf(q) >= 0;
-    });
+    var mbase = A.studentsOf(g.id).filter(function (s) { return !isR2 || A.calc(s, "yr").result === "دور ثان"; });
+    var list = A.lstApply("marks", mbase, { name: function (x) { return x.name; }, type: A.stuType, get: function (x, k) { return x[k]; } });
     var h = '<h2 class="ptitle">رصد الدرجات - ' + esc(g.name) + " - " + A.TERMS[term] + "</h2>";
     h += '<div class="toolbar"><div class="seg"><button data-act="mode" data-m="a" class="' + (mode === "a" ? "on" : "") + '">التقييمات</button><button data-act="mode" data-m="w" class="' + (mode === "w" ? "on" : "") + '">الامتحانات التحريرية</button></div><button data-act="mundo"' + (A.canUndo() ? "" : " disabled") + '>↶ تراجع</button><button data-act="mredo"' + (A.canRedo() ? "" : " disabled") + '>↷ إعادة</button><button data-act="clrMarks">مسح درجات هذا الوضع</button><button data-act="pdfMarks">تصدير PDF</button><button data-act="printMarks">طباعة كشف الرصد</button></div>';
-    h += '<div class="bar"><input id="mq" type="search" placeholder="بحث بالاسم أو رقم الجلوس..." value="' + esc(state.mq) + '"><select id="mc">' + opt(classesOf(g.id), state.mc, "كل الفصول") + '</select><span class="count">' + list.length + ' طالب. اكتب "غ" للغائب في المادة. الفاصلة العشرية مقبولة.</span></div>';
+    h += A.lstBar("marks", { filters: stuFilters(g, mbase) });
+    h += '<div class="lcount">' + A.d(list.length) + ' طالب. اكتب "غ" للغائب في المادة. الفاصلة العشرية مقبولة.</div>';
     if (isR2) h += '<p class="note">الدور الثاني: يظهر فقط طلاب الدور الثاني، وتُرصد درجتهم في المواد التي رسبوا فيها فقط (الدرجة الكلية للمادة).</p>';
     h += '<div class="wrap tall"><table class="marks" id="mtbl" data-term="' + term + '" data-mode="' + mode + '"><thead><tr><th rowspan="2">م</th><th rowspan="2">الاسم</th><th rowspan="2">الجلوس</th><th rowspan="2">الفصل</th><th rowspan="2">غياب ف1</th><th rowspan="2">غياب ف2</th><th rowspan="2">الحضور</th>';
     if (!isR2) h += '<th rowspan="2">المجموع</th><th rowspan="2">%</th><th rowspan="2">التقدير</th>';
@@ -652,10 +668,10 @@
     var isR2 = term === "r2", c = A.calc(st, term), failIds = {};
     c.fails.forEach(function (s) { failIds[s.id] = 1; });
     var at = A.att(st);
-    var h = '<tr data-sid="' + st.id + '"><td>' + (i + 1) + "</td><td>" + esc(st.name) + "</td><td>" + esc(st.seat) + "</td><td>" + esc(st.cls) + "</td>" +
+    var h = '<tr data-sid="' + st.id + '"><td>' + A.d(i + 1) + "</td><td>" + esc(st.name) + "</td><td>" + A.d(st.seat) + "</td><td>" + esc(st.cls) + "</td>" +
       '<td class="ab"><input class="abi" data-ab="1" inputmode="numeric" value="' + (st.abs1 == null ? "" : esc(st.abs1)) + '"></td><td class="ab"><input class="abi" data-ab="2" inputmode="numeric" value="' + (st.abs2 == null ? "" : esc(st.abs2)) + '"></td>' +
       '<td class="attc' + (at.fail ? " bad" : (at.recorded ? "" : " na")) + '">' + (!at.recorded ? "—" : A.d(at.pct) + "%") + "</td>";
-    if (!isR2) h += '<td class="tot">' + c.total + '</td><td class="pct">' + c.pct + '</td><td class="gr">' + esc(c.grade) + "</td>";
+    if (!isR2) h += '<td class="tot">' + A.d(c.total) + '</td><td class="pct">' + A.d(c.pct) + '</td><td class="gr">' + esc(c.grade) + "</td>";
     h += '<td class="res ' + resClass(c.result) + '">' + esc(c.result) + "</td>";
     var yr = isR2 ? A.calc(st, "yr") : null, yrFail = {};
     if (yr) yr.fails.forEach(function (s) { yrFail[s.id] = 1; });
@@ -754,7 +770,13 @@
       h += "</tbody></table></div></div>";
     }
     h += '<div class="wrap"><table class="wide"><thead><tr><th>الترتيب</th><th>الاسم</th><th>الجلوس</th>' + (term === "r2" ? "" : "<th>المجموع</th><th>النسبة</th><th>التقدير</th>") + "<th>الحضور</th><th>النتيجة</th><th>ملاحظات</th></tr></thead><tbody>";
-    var order = rows.slice().sort(function (a, b) { return (ranks[a.s.id] || 9999) - (ranks[b.s.id] || 9999) || A.cmpStudent(a.s, b.s); });
+    var order = A.lstApply("results", rows, {
+      name: function (x) { return x.s.name; }, type: function (x) { return A.stuType(x.s); },
+      get: function (x, k) { return k === "cls" ? x.s.cls : x.s[k]; }, natural: true
+    });
+    if (A.lst("results", true).nat) order.sort(function (a, b) { return (ranks[a.s.id] || 9999) - (ranks[b.s.id] || 9999) || A.cmpStudent(a.s, b.s); });
+    h += A.lstBar("results", { filters: stuFilters(g, list) });
+    h += '<div class="lcount">' + A.d(order.length) + " من " + A.d(list.length) + " طالب. الترتيب الافتراضي هنا بالترتيب الدراسي (المرتبة)؛ زرار ١ و٢ يعيدوا الترتيب بالنوع أو أبجديًا.</div>";
     order.forEach(function (x) {
       var note = x.c.fails.length ? "دون المستوى في: " + x.c.fails.map(function (s) { return s.name; }).join("، ") : (x.c.missing ? "درجات ناقصة" : (x.c.result === "ناجح" && x.c.pct >= 95 ? "متفوق" : ""));
       var atx = x.c.att || A.att(x.s);
@@ -964,4 +986,44 @@
     if (e.target.id === "bkGo") location.hash = "#backup";
   });
   A.boot = render;
+  // ---- shared list toolbar events (بحث / تصفية / ترتيب / الأرقام الإنجليزية)
+  document.addEventListener("input", function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || !t.getAttribute("data-lq")) return;
+    A.lst(t.getAttribute("data-lq")).q = t.value;
+    A.save(true); refreshKeep();
+  });
+  document.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t || !t.getAttribute || !t.getAttribute("data-lf")) return;
+    var parts = t.getAttribute("data-lf").split(":"), key = parts[0], k = parts[1];
+    var st = A.lst(key, key === "results");
+    if (!st.f) st.f = {};
+    if (t.value) st.f[k] = t.value; else delete st.f[k];
+    A.save(); render();
+  });
+  document.addEventListener("click", function (e) {
+    var el = e.target && e.target.closest ? e.target.closest("[data-lpanel],[data-lsrt],[data-lreset],[data-lnum]") : null;
+    if (!el) return;
+    if (el.hasAttribute("data-lpanel")) {
+      var pn = document.getElementById("lp-" + el.getAttribute("data-lpanel"));
+      if (pn) pn.hidden = !pn.hidden;
+      return;
+    }
+    if (el.hasAttribute("data-lnum")) {
+      A.db.settings.indic = !A.db.settings.indic;
+      A.save(); render(); return;
+    }
+    if (el.hasAttribute("data-lreset")) {
+      var k0 = el.getAttribute("data-lreset");
+      A.lstReset(k0, k0 === "results");
+      A.save(); render(); return;
+    }
+    var key = el.getAttribute("data-lsrt"), lk = el.getAttribute("data-lk");
+    var st = A.lst(key, key === "results");
+    st[lk] = st[lk] > 0 ? -1 : 1;
+    st.nat = 0;
+    A.save(); render();
+  });
+
 })();

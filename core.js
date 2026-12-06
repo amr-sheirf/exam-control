@@ -231,6 +231,68 @@ var App = window.App = {};
     clearTimeout(App.toast.h); App.toast.h = setTimeout(function () { t.hidden = true; }, 2800);
   };
 
+  // ---- shared list toolbar: بحث، تصفية، ترتيب النوع، ترتيب أبجدي، الأرقام الإنجليزية
+  // الوضع الافتراضي في كل الكشوفات: البنون أولًا ثم البنات، وداخل كل مجموعة أبجديًا
+  App.lst = function (key, natDefault) {
+    var ui = App.db.ui;
+    if (!ui.lists) ui.lists = {};
+    var s = ui.lists[key];
+    if (!s) s = ui.lists[key] = { q: "", t: 1, a: 1, f: {}, nat: natDefault ? 1 : 0 };
+    if (s.t == null) s.t = 1;
+    if (s.a == null) s.a = 1;
+    if (!s.f) s.f = {};
+    if (s.q == null) s.q = "";
+    return s;
+  };
+  App.lstReset = function (key, natDefault) { var s = App.lst(key); s.q = ""; s.t = 1; s.a = 1; s.f = {}; s.nat = natDefault ? 1 : 0; return s; };
+  App.lstBar = function (key, opt) {
+    opt = opt || {};
+    var s = App.lst(key), E = App.esc, en = !App.db.settings.indic;
+    var arr = function (v) { return v > 0 ? "↓" : "↑"; };
+    var h = '<div class="lbar">';
+    h += '<div class="lsearch"><input type="search" data-lq="' + key + '" value="' + E(s.q) + '" placeholder="بحث باسم الطالب..."><span class="lqico">⌕</span></div>';
+    h += '<button class="lbtn lfilter" data-lpanel="' + key + '"><span>تصفية</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/></svg></button>';
+    h += '<div class="lsort"><button class="lh pink" data-lsrt="' + key + '" data-lk="t"><b>١</b><span>النوع</span><i>' + arr(s.t) + '</i></button>' +
+      '<button class="lh blue" data-lsrt="' + key + '" data-lk="a"><b>٢</b><span>الأبجدية</span><i>' + arr(s.a) + '</i></button></div>';
+    h += '<button class="lnum' + (en ? " on" : "") + '" data-lnum="1">الأرقام باللغة الإنجليزية</button>';
+    h += '</div>';
+    h += '<div class="lpanel" id="lp-' + key + '" hidden><div class="lp-in">';
+    h += '<button class="lpbtn def" data-lreset="' + key + '">الوضع الافتراضي</button>';
+    h += '<button class="lpbtn green" data-lsrt="' + key + '" data-lk="a"><b>٢</b><span>الأبجدية</span><i>' + arr(s.a) + '</i></button>';
+    h += '<button class="lpbtn pink" data-lsrt="' + key + '" data-lk="t"><b>١</b><span>النوع</span><i>' + arr(s.t) + '</i></button>';
+    (opt.filters || []).forEach(function (f) {
+      h += '<label class="lpbtn ' + (f.cls || "orange") + '"><span>' + E(f.label) + '</span><select data-lf="' + key + ':' + f.k + '">' +
+        App.opt([{ v: "", l: "الكل" }].concat(f.opts), s.f[f.k] || "") + '</select></label>';
+    });
+    h += '</div></div>';
+    return h;
+  };
+  App.lstApply = function (key, list, opt) {
+    opt = opt || {};
+    var s = App.lst(key), q = App.ar2en(s.q || "").toLowerCase().trim(), nameOf = opt.name || function (x) { return x.name || ""; };
+    var out = (list || []).filter(function (x) {
+      if (q && String(nameOf(x)).toLowerCase().indexOf(q) < 0) return false;
+      for (var k in s.f) {
+        var v = s.f[k]; if (!v) continue;
+        var got = opt.get ? opt.get(x, k) : x[k];
+        if (String(got == null ? "" : got) !== String(v)) return false;
+      }
+      return true;
+    });
+    if (opt.natural && s.nat) return out;
+    out.sort(function (a, b) {
+      if (opt.type) {
+        var ta = opt.type(a), tb = opt.type(b);
+        if (ta !== tb) return (ta > tb ? 1 : -1) * (s.t > 0 ? 1 : -1);
+      }
+      var na = App.nameKey(nameOf(a)), nb = App.nameKey(nameOf(b));
+      return na.localeCompare(nb, "ar") * (s.a > 0 ? 1 : -1);
+    });
+    return out;
+  };
+  // ترتيب الطلاب الافتراضي في كل كشف: البنون أولًا ثم البنات، وأبجديًا داخل كل مجموعة
+  App.stuType = function (s) { return App.genderOf(s) === "ذكر" ? 0 : 1; };
+
   // ---- lookups
   App.grade = function (id) { return App.db.grades.filter(function (g) { return g.id === id; })[0]; };
   App.curGrade = function () {
