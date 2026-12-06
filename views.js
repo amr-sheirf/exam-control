@@ -874,7 +874,7 @@
       rows.push(r);
     });
     A.xlsxDownload("results-" + g.name + "-" + term + ".xlsx", {
-      sheets: [{ name: "النتيجة", cols: widths, rows: rows, h: { 0: 26, 1: 34 }, merges: ["A1:" + A.colName(head.length - 1) + "1"], freeze: 2, filterRow: 2, printTitles: 2, landscape: true, header: title }]
+      sheets: [{ name: "النتيجة", cols: widths, rows: rows, h: { 0: 26, 1: 34 }, merges: ["A1:" + A.colName(head.length - 1) + "1"], freeze: 2, filterRow: 2, printTitles: 2, landscape: true, header: "" }]
     });
   };
 

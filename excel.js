@@ -239,7 +239,7 @@
     return {
       name: name, cols: cols.map(function (c) { return c.w; }), rows: rows,
       h: { 0: 26, 1: 42 }, merges: ["A1:" + last + "1"], freeze: 2, filterRow: 2, printTitles: 2,
-      landscape: false, header: title, footer: "صفحة &P من &N"
+      landscape: false, header: "", footer: "صفحة &P من &N"  // العنوان مكتوب في سطر 1 ومتكرر كـ printTitles، فمفيش هيدر طباعة مكرر
     };
   }
   A.stuSheet = function (list, title) { return stuBook(SC.students, list, title, "الطلاب"); };
