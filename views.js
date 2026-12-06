@@ -52,7 +52,7 @@
   };
   V.menu = function () {
     var s = db.settings, i = 0;
-    var h = '<div class="launcher"><div class="lhead"><span class="logo">ك</span><div><h1>' + esc(s.school || "كنترول المدرسة") + '</h1><p>' + esc([s.admin, s.year].filter(Boolean).join(" - ") || "إدارة أعمال الامتحانات") + '</p></div></div><div class="lgrid">';
+    var h = '<div class="launcher"><div class="lhead"><span class="logo">' + (s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : "ك") + '</span><div><h1>' + esc(s.school || "كنترول المدرسة") + '</h1><p>' + esc([s.admin, s.year].filter(Boolean).join(" - ") || "إدارة أعمال الامتحانات") + '</p></div></div><div class="lgrid">';
     ROUTES.forEach(function (x) {
       if (x[0] === "menu") return;
       h += '<a class="tile" href="#' + x[0] + '" data-r="' + x[0] + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[x[0]] || "") + '</svg><b>' + esc(x[1]) + '</b><small>' + esc(TILE_HINT[x[0]] || "") + "</small></a>";
@@ -75,6 +75,14 @@
     $("#ctxTerm").innerHTML = opt(Object.keys(A.TERMS).map(function (k) { return { v: k, l: A.TERMS[k] }; }), db.ui.term);
     $("#ctxGrade").disabled = !db.grades.length;
     $("#ctxSchool").textContent = db.settings.school || "كنترول المدرسة";
+    var bl = $("#brandLogo");
+    if (bl) {
+      var lg = db.settings.logo || "", lim = bl.querySelector("img");
+      if (lg) {
+        if (!lim) bl.innerHTML = '<img src="' + esc(lg) + '" alt="شعار المدرسة">';
+        else if (lim.getAttribute("src") !== lg) lim.setAttribute("src", lg);
+      } else if (lim) bl.textContent = "ك";
+    }
     var nm = db.subjects.filter(function (s) { return s.inTotal && !A.minSet(s); }).length, mb = $("#minBanner");
     if (mb) { mb.hidden = !(nm && r !== "menu"); mb.innerHTML = nm ? '<b>تنبيه:</b> ' + nm + ' مادة بدون نهاية صغرى. يُستخدم مؤقتًا حد نجاح افتراضي ' + (db.settings.passPct || 50) + '% وهو ليس قاعدة رسمية، فالنتائج غير معتمدة حتى تضبط النهاية الصغرى لكل مادة. <a href="#settings" class="mini">ضبطها من الإعدادات</a>' : ""; }
     var dirty = db.ui.dirty > 0 && (Date.now() - db.ui.lastBackup > 36e5 * 12 || !db.ui.lastBackup);
