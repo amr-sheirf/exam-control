@@ -218,23 +218,43 @@ var App = window.App = {};
   // أي خانة فاضية في الرصد معناها الرصد ناقص (غير مكتمل) مش غياب
   // مادة تُحسب غياب بس لو كل مكوناتها «غ». أي درجة رقمية في مكون = حاضر في المادة،
   // وأي خانة فاضية = غير مكتمل (مش غايب).
+  App.absSubT = function (st, term, sub) {   // المادة غياب في ترم واحد
+    var m = App.getMark(term, st.id, sub.id), parts = [];
+    if (sub.a > 0) parts.push(m.a);
+    if (sub.w > 0) parts.push(m.w);
+    if (!parts.length) return false;
+    for (var k = 0; k < parts.length; k++) {
+      if (parts[k] == null || parts[k] === "") return false;   // خانة فاضية = غير مكتمل
+      if (parts[k] !== "غ") return false;                       // درجة رقمية = حاضر في المادة
+    }
+    return true;
+  };
+  App.absSub = function (st, term, sub) {    // المادة غياب في كل الترمات المطلوبة
+    var terms = term === "yr" ? ["t1", "t2"] : [term];
+    for (var t = 0; t < terms.length; t++) if (!App.absSubT(st, terms[t], sub)) return false;
+    return true;
+  };
+  App.absAny = function (st, term, subs) {   // غايب في مادة أو أكتر (في أي ترم من الترمات المعروضة)
+    subs = subs || App.subjectsOf(st.gradeId);
+    var terms = term === "yr" ? ["t1", "t2"] : [term];
+    for (var i = 0; i < subs.length; i++) {
+      for (var t = 0; t < terms.length; t++) if (App.absSubT(st, terms[t], subs[i])) return true;
+    }
+    return false;
+  };
   App.absAll = function (st, term, subs) {
     subs = subs || App.subjectsOf(st.gradeId);
     if (!subs.length) return false;
-    var terms = term === "yr" ? ["t1", "t2"] : [term], seen = 0;
-    for (var t = 0; t < terms.length; t++) {
-      for (var i = 0; i < subs.length; i++) {
-        var s = subs[i], m = App.getMark(terms[t], st.id, s.id), parts = [];
-        if (s.a > 0) parts.push(m.a);
-        if (s.w > 0) parts.push(m.w);
-        for (var k = 0; k < parts.length; k++) {
-          if (parts[k] == null || parts[k] === "") return false;   // خانة فاضية = غير مكتمل
-          if (parts[k] !== "غ") return false;                       // درجة رقمية = حاضر في المادة
-        }
-        if (parts.length) seen++;
-      }
-    }
-    return seen > 0;
+    for (var i = 0; i < subs.length; i++) if (!App.absSub(st, term, subs[i])) return false;
+    return true;
+  };
+  // له برنامج علاجي: شايل مادة أو أكتر، أو نسبة حضوره أقل من الحد الأدنى، أو غايب في مادة أو أكتر.
+  // نفس الدالة بتستخدم في عمود الإحصاء وفي سطر العدّ تحته.
+  App.remedial = function (st, term, subs) {
+    var c = App.calc(st, term), at = c.att || App.att(st);
+    if (c.fails && c.fails.length) return true;
+    if (at && at.fail) return true;
+    return App.absAny(st, term, subs);
   };
   App.stat = function (gid, term, cls) {
     var subs = App.subjectsOf(gid), list = App.studentsOf(gid).filter(function (s) { return !cls || s.cls === cls; });
@@ -246,7 +266,7 @@ var App = window.App = {};
       inc("enr");
       if (ab) inc("abs"); else inc("pre");
       if (!ab && c.result === "ناجح") inc("pass");
-      if (!ab && c.complete && c.pct < 50) inc("rem");   // الغايب ميتمدّدش على البرنامج العلاجي
+      if (App.remedial(st, term, subs)) inc("rem");
     });
     return o;
   };
