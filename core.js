@@ -216,17 +216,22 @@ var App = window.App = {};
   // غائب = «غ» في كل الخانات المرصودة، ولو مادة واحدة بدرجة حقيقية فهو حاضر
   // غايب = الغياب مغطّي الرصد كله: كل مادة ليها رصد وكل الرصد «غ».
   // أي خانة فاضية في الرصد معناها الرصد ناقص (غير مكتمل) مش غياب
+  // مادة تُحسب غياب بس لو كل مكوناتها «غ». أي درجة رقمية في مكون = حاضر في المادة،
+  // وأي خانة فاضية = غير مكتمل (مش غايب).
   App.absAll = function (st, term, subs) {
     subs = subs || App.subjectsOf(st.gradeId);
     if (!subs.length) return false;
     var terms = term === "yr" ? ["t1", "t2"] : [term], seen = 0;
     for (var t = 0; t < terms.length; t++) {
       for (var i = 0; i < subs.length; i++) {
-        var m = App.getMark(terms[t], st.id, subs[i].id);
-        var hasA = m.a != null && m.a !== "", hasW = m.w != null && m.w !== "";
-        if (!hasA && !hasW) return false;
-        if (!(m.a === "غ" || m.w === "غ")) return false;
-        seen++;
+        var s = subs[i], m = App.getMark(terms[t], st.id, s.id), parts = [];
+        if (s.a > 0) parts.push(m.a);
+        if (s.w > 0) parts.push(m.w);
+        for (var k = 0; k < parts.length; k++) {
+          if (parts[k] == null || parts[k] === "") return false;   // خانة فاضية = غير مكتمل
+          if (parts[k] !== "غ") return false;                       // درجة رقمية = حاضر في المادة
+        }
+        if (parts.length) seen++;
       }
     }
     return seen > 0;
@@ -241,7 +246,7 @@ var App = window.App = {};
       inc("enr");
       if (ab) inc("abs"); else inc("pre");
       if (!ab && c.result === "ناجح") inc("pass");
-      if (c.complete && c.pct < 50) inc("rem");
+      if (!ab && c.complete && c.pct < 50) inc("rem");   // الغايب ميتمدّدش على البرنامج العلاجي
     });
     return o;
   };
