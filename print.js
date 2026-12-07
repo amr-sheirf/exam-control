@@ -4,7 +4,7 @@
   var DOCS = [
     ["control", "شيت الكنترول (كل الطلاب ودرجاتهم)", "L"],
     ["cert", "شهادات درجات الطلاب (بيان درجات)", "P", 0],
-    ["praise", "شهادات تقدير للمتفوقين", "L"],
+    ["praise", "شهادات تقدير للمتفوقين", "P"],
     ["seatcards", "بطاقات أرقام الجلوس", "P"],
     ["committees", "كشوف حضور اللجان", "P"],
     ["ans", "أغلفة أوراق الإجابة (لكل لجنة)", "P"],
@@ -83,7 +83,9 @@
     var pages = o.pages, n = pages.length;
     var cls = (o.cls || "") + (state.__land ? " land" : "");
     return pages.map(function (b, i) {
-      return '<section class="pg ' + cls + '">' + phead(o.title, o.left, o.right, o.big) + b + pfoot(i + 1, n, o.qr ? o.qr(i) : "") + "</section>";
+      var head = o.bare ? "" : phead(o.title, o.left, o.right, o.big);
+      var foot = o.bare ? "" : pfoot(i + 1, n, o.qr ? o.qr(i) : "");
+      return '<section class="pg ' + cls + '">' + head + b + foot + "</section>";
     }).join("");
   }
   function qrSvg(text) {
@@ -221,25 +223,31 @@
   };
 
   // ---------------------------------------------------------------- شهادة تقدير
+  // إطار مزخرف زي النموذج اللي بعته المستخدم: شعار المدرسة فوق في الإكليل،
+  // العنوان، سطر المدرسة، منح هذه الشهادة، اسم الطالب، سبب التكريم، مع أطيب التمنيات، توقيعان
   B.praise = function (g) {
     var term = db.ui.term, n = Math.max(1, parseInt(A.ar2en(state.ptop), 10) || 10);
     var ranks = A.ranks(g.id, term);
     var list = A.studentsOf(g.id).filter(function (s) { return ranks[s.id] && ranks[s.id] <= n && A.calc(s, term).result === "ناجح"; });
     list.sort(function (a, b) { return ranks[a.id] - ranks[b.id]; });
     if (!list.length) return "<p>لا يوجد طلاب مكتملو الدرجات للتقدير.</p>";
-    var bodies = list.map(function (s) {
-      var c = A.calc(s, term);
-      return '<div class="praise-in">' + (db.settings.logo ? '<img class="praise-logo" src="' + db.settings.logo + '" alt="">' : "") +
-        '<div class="praise-cap">' + esc(db.settings.school) + "</div>" +
-        "<h1>شهادة تقدير</h1>" +
-        "<p>تتقدم إدارة المدرسة بخالص التهنئة للطالب / الطالبة</p>" +
-        "<h2>" + esc(s.name) + "</h2>" +
-        "<p>" + esc(g.name) + " - " + esc(termName()) + " - العام الدراسي " + A.d(esc(db.settings.year)) + "</p>" +
-        '<p class="praise-txt">لحصوله على تقدير <b>' + esc(c.grade) + "</b> بنسبة <b>" + A.d(c.pct) + "%</b> وترتيبه <b>" + A.d(ranks[s.id]) +
-        "</b> على الصف." + (A.gradeAct(c.pct) ? " ويُقترح له: <b>" + esc(A.gradeAct(c.pct)) + "</b>." : "") + " متمنين له دوام التفوق.</p>" +
-        "</div>";
+    var st0 = db.settings;
+    var bodies = list.map(function (st) {
+      var fem = st.gender === "أنثى";
+      return '<div class="pz">' +
+        '<div class="pz-logo">' + (st0.logo ? '<img src="' + st0.logo + '" alt="">' : "") + "</div>" +
+        '<div class="pz-t pz-title">شهادة تقدير</div>' +
+        '<div class="pz-t pz-school">يسر إدارة ' + esc(st0.school || "") + "</div>" +
+        '<div class="pz-t pz-give">منح هذه الشهادة الى ' + (fem ? "الطالبة" : "الطالب") + "</div>" +
+        '<div class="pz-t pz-name">' + esc(st.name) + "</div>" +
+        '<div class="pz-t pz-reason">لتفوق' + (fem ? "ها" : "ه") + " في اختبارات " + esc(termName()) + " للعام الدراسي " + A.d(esc(st0.year)) + "</div>" +
+        '<div class="pz-t pz-wish">مع أطيب التمنيات</div>' +
+        '<div class="pz-sigs">' +
+        "<div><b>رئيس الكنترول</b><span>" + esc(st0.controlHead || "") + "</span></div>" +
+        "<div><b>مدير المدرسة</b><span>" + esc(st0.principal || "") + "</span></div>" +
+        "</div></div>";
     });
-    return doc({ title: "شهادات تقدير للمتفوقين", left: "", right: termTitle(g), cls: "praise", pages: bodies });
+    return doc({ title: "شهادات تقدير للمتفوقين", pages: bodies, cls: "praise", bare: true });
   };
 
   // ---------------------------------------------------------------- بطاقات الجلوس

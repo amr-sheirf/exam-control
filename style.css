@@ -172,12 +172,21 @@ dialog h2,dialog h3{margin-top:0}
 .card8{border:2px solid #5B2416;border-radius:3mm;padding:3mm;text-align:center;height:44mm}
 .card8 h3{margin:2mm 0}.big-no{font-size:26pt;font-weight:700;border:2px solid #5B2416;display:inline-block;padding:1mm 8mm;margin:2mm}
 .ct{font-weight:700}
-.praise-in{border:5px double #5B2416;padding:7mm;text-align:center;align-self:stretch;box-sizing:border-box;height:126mm;display:flex;flex-direction:column;justify-content:center;gap:3mm;margin-top:4mm}
-.praise-in h1{font-size:30pt;margin:2mm;color:#5B2416}
-.praise-in h2{font-size:20pt;margin:2mm}
-.praise-cap{font-weight:700;font-size:10pt}
-.praise-logo{max-height:18mm;margin:0 auto}
-.praise-txt{line-height:1.9;font-size:11pt}
+/* شهادة تقدير: الإطار المزخرف (نموذج المستخدم) */
+.pg.praise{position:relative;padding:0;background:#fff}
+.pz{position:absolute;inset:0;background:url("assets/praise-frame.jpg") center/100% 100% no-repeat}
+.pz-logo{position:absolute;top:9.2%;left:50%;transform:translateX(-50%);width:13.6%;aspect-ratio:1;display:grid;place-items:center}
+.pz-logo img{max-width:100%;max-height:100%;object-fit:contain}
+.pz-t{position:absolute;left:15%;right:15%;text-align:center;color:#1B2A5B;line-height:1.4}
+.pz-title{top:27.6%;font-size:30pt;font-weight:800;letter-spacing:1px}
+.pz-school{top:38.8%;font-size:15pt;font-weight:700}
+.pz-give{top:44.3%;font-size:12.5pt}
+.pz-name{top:49.8%;font-size:25pt;font-weight:800}
+.pz-reason{top:59.2%;font-size:12.5pt}
+.pz-wish{top:68.2%;font-size:15pt;font-weight:700}
+.pz-sigs{position:absolute;top:79.2%;left:21%;right:21%;display:flex;justify-content:space-around;text-align:center;color:#1B2A5B}
+.pz-sigs b{display:block;font-size:10.5pt;font-weight:700}
+.pz-sigs span{display:block;font-size:13pt;margin-top:1.2mm}
 .notice{border:1px dashed #555;padding:3mm 4mm;margin-bottom:3mm;height:56mm;overflow:hidden;font-size:9.5pt;line-height:1.6}
 .notice h3{margin:0 0 1.5mm;color:#5B2416;font-size:11pt}
 #printArea{display:none}
@@ -195,7 +204,7 @@ dialog h2,dialog h3{margin-top:0}
   .pg{width:209.5mm;height:296.5mm;page-break-after:always;break-after:page;padding:10mm 8mm;margin:0;box-shadow:none;overflow:hidden}
   .pg.land{width:296.5mm;height:209.5mm;padding:8mm 7mm}
   .pg:last-child{page-break-after:auto}
-  .pf-band,.pf-tbl thead th,.cf-tab .cf-sec,.cf-top .cf-h,.cf-tot,.pf-tbl.ctl .c-sub.out,.praise-in{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .pf-band,.pf-tbl thead th,.cf-tab .cf-sec,.cf-top .cf-h,.cf-tot,.pf-tbl.ctl .c-sub.out{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 .marks thead tr:nth-child(2) th{top:34px}
 
