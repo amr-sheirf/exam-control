@@ -142,17 +142,27 @@
       chk.warn.slice(0, 6).forEach(function (m) { h += '<li style="margin:4px 0">' + E(m.name) + ': ' + E(m.msg) + '</li>'; });
       h += '</ul>' + (chk.warn.length > 6 ? '<p class="muted">و' + A.d(chk.warn.length - 6) + ' ملاحظة كمان.</p>' : '') + '</div>';
     }
-    h += '<div class="card"><label>المستودع على جيت هاب</label><input id="prepo" value="' + E(A.pubRepo()) + '" style="width:100%">';
+    h += '<div class="card"><label>رابط الموقع العام (اللينك اللي بيتنشر عليه — GitHub Pages أو Cloudflare Pages)</label><input id="pbase" value="' + E(A.pubBase()) + '" style="width:100%" placeholder="https://example.pages.dev/">';
+    h += '<label>المستودع على جيت هاب</label><input id="prepo" value="' + E(A.pubRepo()) + '" style="width:100%">';
     h += '<label>توكن جيت هاب (يتحفظ على الجهاز ده بس، ومش بيتحط في النسخة الاحتياطية)</label><input id="ptok" type="password" style="width:100%" placeholder="' + (cfg.token ? 'محفوظ بالفعل — سيب الحقل فاضي لو مش عايز تغيّره' : 'ghp_… الصقه هنا مرة واحدة') + '">';
     h += '<div class="actions"><button class="primary" id="pgo"' + (chk.missing.length ? ' disabled' : '') + '>نشر / تحديث الصفحة</button><button id="pdel">إلغاء النشر</button><button id="pcopy">نسخ الرابط</button><button id="pclose">إغلاق</button></div>';
     h += '<p id="pmsg" class="muted"></p></div></div>';
     dlg.innerHTML = h;
     var msg = A.$("#pmsg", dlg);
+    function normBase(v) { v = String(v || "").trim(); if (!v) return ""; if (!/\/$/.test(v)) v += "/"; return v; }
     function saveCfg() {
-      var t = A.$("#ptok", dlg).value.trim(), r = A.$("#prepo", dlg).value.trim();
+      var t = A.$("#ptok", dlg).value.trim(), r = A.$("#prepo", dlg).value.trim(), b = normBase(A.$("#pbase", dlg).value);
       if (t) A.pubSet({ token: t });
       if (r && r !== A.pubRepo()) A.pubSet({ repo: r });
+      if (b) A.pubSet({ base: b }); else A.pubSet({ base: null });
+      link = A.pubLink(term);
+      var a = A.$("#plink", dlg); if (a) { a.textContent = link; a.href = link; }
     }
+    A.$("#pbase", dlg).oninput = function () {
+      var b = normBase(this.value); if (!b) return;
+      link = b + A.pubFile(term);
+      var a = A.$("#plink", dlg); if (a) { a.textContent = link; a.href = link; }
+    };
     A.$("#pclose", dlg).onclick = function () { dlg.close(); };
     A.$("#pcopy", dlg).onclick = function () { try { navigator.clipboard.writeText(link); msg.textContent = "اتنسخ الرابط."; } catch (e) { msg.textContent = link; } };
     A.$("#pgo", dlg).onclick = function () {
