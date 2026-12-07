@@ -46,7 +46,7 @@
     var showEdu = !!edu && edu !== EDU_HIDDEN;
     return '<header class="pf-h">' +
       '<div class="pf-hr">' +
-      '<div>وزارة التربية والتعليم والتعليم الفني</div>' +
+      '<div>وزارة التربية والتعليم</div>' +
       (s.directorate ? "<div>" + esc(s.directorate) + "</div>" : "") +
       (s.admin ? "<div>" + esc(s.admin) + "</div>" : "") +
       '<div class="pf-school">' + esc(s.school || "") + "</div>" +
