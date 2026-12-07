@@ -1060,7 +1060,7 @@
     var tots = done.map(function (x) { return x.c.pct; });
     var avg = tots.length ? A.r1(tots.reduce(function (a, b) { return a + b; }, 0) / tots.length) : 0;
     var h = '<h2 class="ptitle">النتيجة والإحصاء - ' + esc(g.name) + " - " + A.TERMS[term] + "</h2>";
-    h += '<div class="toolbar"><button data-act="expRes">تصدير النتيجة Excel</button><button data-act="pdfRes">تصدير PDF</button><a class="btn" href="#print">المطبوعات</a></div>';
+    h += '<div class="toolbar"><button data-act="expRes">تصدير النتيجة Excel</button><button data-act="pdfRes">تصدير PDF</button>' + (term === "r2" ? "" : '<button class="primary" data-act="pubRes">نشر النتيجة على رابط</button>') + '<a class="btn" href="#print">المطبوعات</a></div>';
     h += '<div class="card"><div class="toolbar"><h3 style="margin:0">إحصاء ' + (term === "t1" ? "الفصل الدراسي الأول" : A.TERMS[term]) + '</h3><label>الفصل <select id="rs">' + opt(classesOf(g.id), scls, "كل الفصول") + '</select></label><a class="btn" href="#print">طباعة الإحصاء</a></div>';
     h += '<div class="wrap">' + A.statHtml(g, term, scls) + '</div>';
     h += '<p class="note">حاضرون = المقيّدون ناقص من غاب في كل المواد: المادة تُحسب غياب بس لو كل مكوناتها «غ»، وأي درجة رقمية في مادة تعني إنه حاضر فيها. الطالب اللي فيه أي خانة فاضية في رصده يُحسب «غير مكتمل» ومش غايب، ومش بيدخل في الغائبين ولا في البرنامج العلاجي. له برنامج علاجي = الطالب اللي شايل مادة أو أكتر، أو نسبة حضوره أقل من الحد الأدنى، أو غايب في مادة أو أكتر (نفس القاعدة في العمود وفي سطر العدّ تحت الجدول). النسبة = ناجحون ÷ حاضرون. نسبة الحضور تُحسب على الفصلين مع بعض (أيام الحضور ÷ أيام الدراسة في الفصلين).</p>';
@@ -1112,6 +1112,7 @@
     if (!rows.length) h += '<p class="empty">لا توجد بيانات.</p>';
     return h;
   };
+  H.pubRes = function () { var t = db.ui.term; if (t === "r2") return; A.pubDialog(t); };
   H.expRes = function () {
     var g = A.curGrade(), term = db.ui.term, subs = A.subjectsOf(g.id), s = db.settings;
     var acad = subs.filter(function (x) { return x.inTotal; }), out = subs.filter(function (x) { return !x.inTotal; });
