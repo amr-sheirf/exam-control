@@ -691,12 +691,20 @@
   };
   H.editCom = function (el) {
     var c = db.committees.filter(function (x) { return x.id === el.dataset.id; })[0];
-    var g = A.curGrade();
+    var g = A.curGrade(), oldNo = String(c.no);
     A.openForm("تعديل لجنة", comFields(), c, function (o) {
+      var newNo = String(o.no);
       c.no = o.no; c.cnt = o.cnt === "" || o.cnt == null ? null : +o.cnt; c.place = o.place;
+      // إعادة الترقيم بتنقل طلاب اللجنة معاها للرقم الجديد، ومبتجيبش طلاب جداد من غير لجنة
+      var moved = 0;
+      if (newNo !== oldNo) db.students.forEach(function (s) { if (String(s.committee) === oldNo) { s.committee = newNo; moved++; } });
       db.committees.sort(function (a, b) { return a.no - b.no; });
       var r = assignCom(g, c);
-      A.save(); render(); comToast(c, r);
+      A.save(); render();
+      if (moved) {
+        A.toast("لجنة " + newNo + ": اتنقل معاها " + A.d(moved) + " طالب من رقم " + oldNo +
+          (r.added ? " واتضاف " + A.d(r.added) + " طالب" : (r.short ? " ومحتاج " + A.d(r.short) + " كمان (مفيش طلاب من غير لجنة)" : "")));
+      } else comToast(c, r);
     }, comValidate(c));
   };
   H.delCom = function (el) {

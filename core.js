@@ -470,7 +470,7 @@ var App = window.App = {};
           pass = t == null ? null : t + 1e-9 >= App.minOf(s);
         }
         status = (!(s.inTotal || App.minSet(s)) || pass == null) ? "" : (pass ? "ناجح" : (term === "yr" && decree ? "دون المستوى - له دور ثانٍ" : "دون المستوى"));
-      } else if (s.inTotal) missing++;
+      } else if (s.inTotal || App.minSet(s)) missing++;  // مادة مطلوبة (في المجموع أو لها نهاية صغرى زي الدين): درجة ناقصة = النتيجة مش نهائية
       var a = term === "yr" ? null : g.per[term].a, w = term === "yr" ? null : g.per[term].w;
       rows.push({ sub: s, a: a, w: w, t: t, t2: t2, max: smax, pass: pass, status: status, abs: g.abs });
       if (s.inTotal) { total += t || 0; max += smax; }
