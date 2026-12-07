@@ -4,12 +4,12 @@
 
   A.pubCfg = function () { try { return JSON.parse(localStorage.getItem(K) || "{}") || {}; } catch (e) { return {}; } };
   A.pubSet = function (o) { var c = A.pubCfg(); Object.keys(o).forEach(function (k) { if (o[k] == null) delete c[k]; else c[k] = o[k]; }); localStorage.setItem(K, JSON.stringify(c)); return c; };
-  A.pubRepo = function () { return A.pubCfg().repo || "amr-sheirf/results"; };
+  A.pubRepo = function () { return A.pubCfg().repo || "amr-sheirf/school-results-publish"; };
   A.pubBase = function () {
     var c = A.pubCfg();
     if (c.base) return c.base;
     if (/github\.io$/i.test(location.hostname || "")) return location.origin + location.pathname.replace(/[^\/]*$/, "");
-    return "https://amr-sheirf.github.io/results/";
+    return "https://amr-sheirf.github.io/school-results-publish/";
   };
   A.pubTermName = function (t) { return t === "t1" ? "الفصل الدراسي الأول" : t === "t2" ? "الفصل الدراسي الثاني" : "النتيجة السنوية (آخر العام)"; };
   A.pubFile = function (t) { return (t === "t1" ? "term1" : t === "t2" ? "term2" : "year") + ".html"; };
