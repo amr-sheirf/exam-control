@@ -238,8 +238,8 @@
       // مقاسات بتصغر لو الاسم أو اسم المدرسة طويل، عشان ما يخرجش بره الإطار
       var nSz = nm.length > 26 ? 32 : nm.length > 21 ? 40 : nm.length > 17 ? 44 : 48;
       var scSz = sc.length > 34 ? 16 : sc.length > 26 ? 19 : 22;
+      // شعار الوزارة اللي في بيانات المدرسة مش بيتطبع على شهادة التقدير (طلب المستخدم)
       return '<div class="pz">' +
-        '<div class="pz-logo">' + (st0.logo ? '<img src="' + st0.logo + '" alt="">' : "") + "</div>" +
         '<div class="pz-t pz-title">شهادة تقدير</div>' +
         '<div class="pz-t pz-school" style="font-size:' + scSz + 'pt">يسر إدارة ' + esc(sc) + "</div>" +
         '<div class="pz-t pz-give">منح هذه الشهادة الى ' + (fem ? "الطالبة" : "الطالب") + "</div>" +
