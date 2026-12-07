@@ -291,7 +291,8 @@
         '<tr><th class="cf-nm">المادة</th><th>درجة</th><th>المجموع</th><th>التقدير / الحالة</th></tr></thead><tbody>' +
         outT.map(function (r) { return cfRow(r, term); }).join("") + "</tbody></table>";
     }
-    if (c.fails.length) h += '<div class="cf-note">له برنامج علاجى - ' + esc(c.fails.map(function (x) { return x.name; }).join(" ، ")) + "</div>";
+    if (c.fails.length) h += '<div class="cf-note">' + (term === "t1" ? "له برنامج علاجى - " : "دور ثاني في: ") + esc(c.fails.map(function (x) { return x.name; }).join(" ، ")) + "</div>";
+    if (c.attFail) h += '<div class="cf-note">نسبة الحضور أقل من ' + A.d(c.att.min) + "% (" + A.d(c.att.pct) + "%) — " + esc(c.result) + "</div>";
     h += '<div class="cf-tot">' +
       '<div><span>النسبة المئوية لحضور الطالب</span><b>' + (at.recorded && at.pct != null ? A.d(at.pct) + "%" : "—") + "</b></div>" +
       '<div><span>المجموع الكلى</span><b>' + A.d(c.total) + " : " + A.d(c.max) + "</b></div>" +
@@ -433,7 +434,7 @@
       out.push('<div class="notice"><h3>إخطار ولي الأمر</h3><p>السيد ولي أمر الطالب / الطالبة: <b>' + esc(s.name) + "</b> (" + esc(g.name) + ") رقم الجلوس " + A.d(esc(s.seat)) + "</p><p>نحيطكم علمًا بأن نتيجة " + esc(termName()) + " للعام الدراسي " + A.d(esc(db.settings.year)) + ": <b>" + esc(c.result) + "</b>" +
         (term !== "r2" && c.complete ? " بمجموع " + A.d(c.total) + " من " + A.d(c.max) + " ونسبة " + A.d(c.pct) + "% وتقدير " + esc(c.grade) + (A.gradeAct(c.pct) ? "، ويُقترح له: " + esc(A.gradeAct(c.pct)) : "") : "") + "." +
         (c.fails.length ? " المواد دون المستوى (لها دور ثانٍ): " + esc(c.fails.map(function (x) { return x.name; }).join("، ")) + "." : "") +
-        (A.att(s).fail ? " ولا يُنقل الطالب للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة." : "") +
+        (A.att(s).fail ? " نسبة الحضور أقل من " + A.d(A.att(s).min) + "% (" + A.d(A.att(s).pct) + "%)، ولا يُنقل الطالب للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة." : "") +
         '</p><p>برجاء التوقيع بالعلم: ........................</p></div>');
     });
     if (!out.length) return "<p>لا توجد بيانات.</p>";
@@ -462,8 +463,15 @@
     return listDoc("كشف الغياب", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["الفصل", function (x) { return A.d(esc(x.s.cls)); }], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["غياب الفصل الأول", function (x) { return A.d(x.s.abs1 == null ? 0 : x.s.abs1); }], ["غياب الفصل الثاني", function (x) { return A.d(x.s.abs2 == null ? 0 : x.s.abs2); }], ["إجمالي الغياب", function (x) { return A.d(x.a.abs); }], ["نسبة الحضور", function (x) { return x.a.pct == null ? "-" : A.d(x.a.pct) + "%"; }], ["أقل من الحد الأدنى", function (x) { return x.a.fail ? "نعم" : "لا"; }]]);
   };
   B.second = function (g) {
-    var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, "yr") }; }).filter(function (x) { return x.c.result === "دور ثان"; });
-    return listDoc("كشف طلاب الدور الثاني", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }], ["المواد المطلوب امتحانها", function (x) { return esc(x.c.fails.map(function (f) { return f.name; }).join("، ")); }]]);
+    // الكشف بيضم أصحاب الدور الثاني في المواد + الممنوعين من النقل بسبب نسبة الحضور (بسببهم ظاهر)
+    var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, "yr") }; })
+      .filter(function (x) { return x.c.result === "دور ثان" || x.c.result === "راسب بسبب نسبة الحضور"; });
+    return listDoc("كشف طلاب الدور الثاني", g, rows, [
+      ["الاسم", function (x) { return esc(x.s.name); }, 1],
+      ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }],
+      ["المواد المطلوب امتحانها", function (x) { return x.c.fails.length ? esc(x.c.fails.map(function (f) { return f.name; }).join("، ")) : "—"; }],
+      ["السبب", function (x) { return x.c.attFail ? "نسبة الحضور أقل من " + A.d(x.c.att.min) + "% (" + A.d(x.c.att.pct) + "%)" : "دون المستوى في مادة"; }]
+    ]);
   };
   B.stat = function (g) {
     var body = '<div class="pf-sub2">' + esc(g.name) + (A.state.rs ? " - الفصل " + esc(A.state.rs) : "") + "</div>" +

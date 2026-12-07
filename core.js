@@ -214,16 +214,22 @@ var App = window.App = {};
   };
   // ---- class statistics (his layout: مقيّدون / حاضرون / غائبون / ناجحون / له برنامج علاجي / النسبة)
   // غائب = «غ» في كل الخانات المرصودة، ولو مادة واحدة بدرجة حقيقية فهو حاضر
+  // غايب = الغياب مغطّي الرصد كله: كل مادة ليها رصد وكل الرصد «غ».
+  // أي خانة فاضية في الرصد معناها الرصد ناقص (غير مكتمل) مش غياب
   App.absAll = function (st, term, subs) {
     subs = subs || App.subjectsOf(st.gradeId);
     if (!subs.length) return false;
-    var any = false;
-    for (var i = 0; i < subs.length; i++) {
-      var m = App.getMark(term, st.id, subs[i].id);
-      if (m.a === "غ" || m.w === "غ") { any = true; continue; }
-      if (m.a != null || m.w != null) return false;
+    var terms = term === "yr" ? ["t1", "t2"] : [term], seen = 0;
+    for (var t = 0; t < terms.length; t++) {
+      for (var i = 0; i < subs.length; i++) {
+        var m = App.getMark(terms[t], st.id, subs[i].id);
+        var hasA = m.a != null && m.a !== "", hasW = m.w != null && m.w !== "";
+        if (!hasA && !hasW) return false;
+        if (!(m.a === "غ" || m.w === "غ")) return false;
+        seen++;
+      }
     }
-    return any;
+    return seen > 0;
   };
   App.stat = function (gid, term, cls) {
     var subs = App.subjectsOf(gid), list = App.studentsOf(gid).filter(function (s) { return !cls || s.cls === cls; });
@@ -490,13 +496,14 @@ var App = window.App = {};
       if (yfKnown) res = yf.length ? (decree ? "دور ثان" : "راسب") : "ناجح";
       else res = fails.length ? (decree ? "دور ثان" : "راسب") : (pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح");
     } else res = pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح";
-    var at = App.att(st);
-    if (at.fail && (res === "ناجح" || res === "دور ثان")) res = "غير مستوفٍ للحضور";
-    return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing, att: at };
+    var at = App.att(st), attBlock = false;
+    if (at.fail && (res === "ناجح" || res === "دور ثان")) { res = "راسب بسبب نسبة الحضور"; attBlock = true; }
+    return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing, att: at, attFail: attBlock };
   };
   function calcR2(st, subs) {
     var yr = App.calc(st, "yr");
-    if (yr.result !== "دور ثان") return { rows: [], total: 0, max: 0, pct: 0, grade: "", fails: [], missing: 0, result: "—", complete: true, na: true, att: App.att(st) };
+    // الطالب الممنوع من النقل بسبب الحضور بيفضل في كشف الدور الثاني، والسبب بيظهر جنبه
+    if (yr.result !== "دور ثان" && !yr.attFail) return { rows: [], total: 0, max: 0, pct: 0, grade: "", fails: [], missing: 0, result: "—", complete: true, na: true, att: App.att(st), attFail: false };
     var rows = [], missing = 0, fails = [];
     yr.fails.forEach(function (s) {
       var m = mk("r2", st.id, s.id), smax = s.a + s.w, t = null;
@@ -505,9 +512,9 @@ var App = window.App = {};
       rows.push({ sub: s, a: m.a == null ? null : m.a, w: m.w == null ? null : m.w, t: t, max: smax, pass: pass, status: pass === null ? "" : (pass ? "ناجح" : "راسب") });
       if (pass === false) fails.push(s);
     });
-    var at2 = App.att(st), res2 = missing ? "غير مكتمل" : (fails.length ? "راسب" : "ناجح");
-    if (at2.fail && res2 === "ناجح") res2 = "غير مستوفٍ للحضور";
-    return { rows: rows, total: 0, max: 0, pct: 0, grade: "", fails: fails, missing: missing, result: res2, complete: !missing, att: at2 };
+    var at2 = App.att(st), res2 = missing ? "غير مكتمل" : (fails.length ? "راسب" : "ناجح"), ab2 = false;
+    if (at2.fail && res2 === "ناجح") { res2 = "راسب بسبب نسبة الحضور"; ab2 = true; }
+    return { rows: rows, total: 0, max: 0, pct: 0, grade: "", fails: fails, missing: missing, result: res2, complete: !missing, att: at2, attFail: ab2 || !!yr.attFail };
   }
   App.ranks = function (gid, term) {
     var list = App.studentsOf(gid).map(function (s) { return { s: s, c: App.calc(s, term) }; })
