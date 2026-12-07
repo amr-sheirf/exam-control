@@ -847,12 +847,110 @@
     var g = A.curGrade(), term = db.ui.term;
     A.xlsxDownload("marks-template-" + g.name + "-" + term + ".xlsx", { sheets: [markBook(g, term, false)] });
   };
+  // ---- استيراد الدرجات: حماية كاملة — قراءة الصف والفصل من الملف، فحص كل سطر، ومراجعة قبل أي كتابة
+  // الفصل كما هو مكتوب في الملف (عنوان الورقة أو اسمها أو اسم الملف)
+  function impTermOf(text) {
+    var n = A.nameKey(text), hit = null, best = 0;
+    Object.keys(A.TERMS).forEach(function (k) {
+      var lab = A.nameKey(A.TERMS[k]);
+      if (lab && n.indexOf(lab) >= 0 && lab.length > best) { best = lab.length; hit = k; }
+    });
+    return hit;
+  }
+  function impGradeOf(text) {
+    var n = A.nameKey(text), hit = null, best = 0;
+    db.grades.forEach(function (gr) {
+      var gn = A.nameKey(gr.name);
+      if (gn && n.indexOf(gn) >= 0 && gn.length > best) { best = gn.length; hit = gr; }
+    });
+    return hit;
+  }
+  function impPush(m, k, s) { if (k) (m[k] = m[k] || []).push(s); }
+
+  // يقرأ الملف ويبني خطة كتابة كاملة من غير ما يكتب أي حاجة
+  function impMarksPlan(rows, hdr, head, g, term, cols) {
+    var nz = function (x) { return A.normHdr(x).replace(/[-–—_()]/g, ""); };
+    var byHdr = {}, subjCols = [], foreign = [], iCode = -1, iName = -1, iSeat = -1;
+    var subsAll = A.subjectsOf(g.id);
+    cols.forEach(function (c) { if (c.sub) byHdr[nz(c.h)] = c; });
+    head.forEach(function (t, i) {
+      var n = nz(t); if (!n) return;
+      if (byHdr[n]) { subjCols.push({ i: i, c: byHdr[n] }); return; }
+      if (n === nz("كود الطالب") || n === nz("الكود")) iCode = i;
+      else if (n === nz("اسم التلميذ") || n === nz("الاسم")) iName = i;
+      else if (n === nz("رقم الجلوس")) iSeat = i;
+      else if (/تقييم|تحريري/.test(n) || subsAll.some(function (s) { return n.indexOf(nz(s.name)) === 0; })) foreign.push(String(t).replace(/\s+/g, " "));
+    });
+    var list = A.studentsOf(g.id), byCode = {}, bySeat = {}, byName = {};
+    list.forEach(function (s) { impPush(byCode, String(s.code || "").trim(), s); impPush(bySeat, String(s.seat || "").trim(), s); impPush(byName, A.nameKey(s.name), s); });
+    var errs = [], plan = [], cells = 0, seen = {}, empty = 0;
+    rows.slice(hdr + 1).forEach(function (c, k) {
+      var ln = hdr + 2 + k;
+      var code = iCode >= 0 ? String(c[iCode] == null ? "" : c[iCode]).trim() : "";
+      var seat = iSeat >= 0 ? String(c[iSeat] == null ? "" : c[iSeat]).trim() : "";
+      var nmRaw = iName >= 0 ? String(c[iName] == null ? "" : c[iName]).trim() : "";
+      var nm = A.nameKey(nmRaw);
+      var any = !!(code || seat || nm), bad = [];
+      subjCols.forEach(function (x) { if (String(c[x.i] == null ? "" : c[x.i]).trim() !== "") any = true; });
+      if (!any) { empty++; return; }
+      // ١) الطالب: الكود ورقم الجلوس والاسم لازم يشيروا لنفس الطالب
+      var cands = [], amb = [];
+      function pick(map, v, lbl) {
+        var h = map[v] || [];
+        if (!h.length) bad.push(lbl + " " + v + " مش موجود في " + g.name);
+        else if (h.length > 1) bad.push(lbl + " " + v + " متكرر لأكتر من طالب في " + g.name);
+        else cands.push(h[0]);
+      }
+      if (code) pick(byCode, code, "الكود");
+      if (seat) pick(bySeat, seat, "رقم الجلوس");
+      if (nm) {
+        var hn = byName[nm] || [];
+        if (!hn.length) bad.push("الاسم «" + nmRaw + "» مش موجود في " + g.name);
+        else if (hn.length === 1) cands.push(hn[0]);
+        else amb = hn;
+      }
+      var st = null, uniq = [];
+      cands.forEach(function (s) { if (uniq.indexOf(s) < 0) uniq.push(s); });
+      // الاسم المتكرر مسموح بس لو الكود/رقم الجلوس حدّد نفس الطالب، وإلا السطر مرفوض
+      if (amb.length && !(uniq.length === 1 && amb.indexOf(uniq[0]) >= 0)) {
+        bad.push(uniq.length
+          ? "الاسم «" + nmRaw + "» متكرر ومش متوافق مع الكود/رقم الجلوس اللي في السطر"
+          : "الاسم «" + nmRaw + "» مطابق لأكتر من طالب (" + A.d(amb.length) + ") — اكتب الكود أو رقم الجلوس عشان يتحدد");
+      }
+      if (!uniq.length && !bad.length) bad.push("مفيش اسم ولا كود ولا رقم جلوس يحدد الطالب");
+      if (uniq.length > 1) bad.push("بيانات السطر بتشير لأكتر من طالب: " + uniq.map(function (s) { return s.name; }).join(" و ") + " — اتصلّح السطر قبل الاستيراد");
+      if (!bad.length) st = uniq[0];
+      // ٢) نفس الطالب في أكتر من سطر
+      if (st && seen[st.id]) { bad.push("الطالب " + st.name + " مكرر في الملف (شوف سطر " + A.d(seen[st.id]) + ")"); st = null; }
+      // ٣) الدرجات: خانة واحدة غلط ترفض السطر كله
+      var sets = [];
+      if (!bad.length) subjCols.forEach(function (x) {
+        var raw = c[x.i] == null ? "" : String(c[x.i]).trim();
+        if (raw === "") return;
+        if (raw === "غ" || raw === "غائب") { sets.push({ sub: x.c.sub, field: x.c.field, val: "غ" }); return; }
+        var v = A.num(A.ar2en(raw));
+        if (typeof v !== "number" || isNaN(v) || v < 0 || v > x.c.max) {
+          bad.push(x.c.sub.name + " " + x.c.lbl + " لازم من " + A.d(0) + " إلى " + A.d(x.c.max) + " (المكتوب: " + raw + ")");
+          return;
+        }
+        sets.push({ sub: x.c.sub, field: x.c.field, val: v });
+      });
+      if (bad.length) { errs.push({ ln: ln, name: nmRaw, why: bad }); return; }
+      if (!sets.length) return;
+      seen[st.id] = ln;
+      plan.push({ st: st, ln: ln, sets: sets });
+      cells += sets.length;
+    });
+    var subCount = [];
+    subjCols.forEach(function (x) { if (subCount.indexOf(x.c.sub.id) < 0) subCount.push(x.c.sub.id); });
+    return { subjCols: subjCols, subCount: subCount.length, foreign: foreign, errs: errs, plan: plan, cells: cells, empty: empty };
+  }
+
   H.impMarksX = function () {
     if (!markTermOk()) return;
     var g = A.curGrade(), term = db.ui.term, cols = markCols(g, term);
-    var nz = function (x) { return A.normHdr(x).replace(/[-–—_()]/g, ""); };
     var dlg = A.modal('<h3>استيراد درجات من إكسل</h3><p>يُقرأ سطر العناوين تلقائيًا. نفس الملف اللي بيطلع من «تصدير الدرجات Excel» بيتستورد زي ما هو. كل مادة بعمودين: «اسم المادة - تقييم» و«اسم المادة - تحريري» (أو عمود واحد في الدور الثاني).</p>' +
-      '<p class="muted">الخانة الفاضية معناها «سيب الدرجة زي ما هي»، و«غ» معناها غائب. أي درجة أكبر من نهاية العمود بتترفض ويظهر رقم سطرها.</p>' +
+      '<p class="muted">الأمان: التطبيق يقرأ الصف والفصل من الملف نفسه ويرفض الملف لو مختلفين عن اللي على الشاشة. الخانة الفاضية معناها «سيب الدرجة زي ما هي»، و«غ» معناها غائب. أي سطر فيه درجة أكبر من نهاية العمود، أو بيانات طالب متضاربة، أو اسم مطابق لأكتر من طالب، يُرفض كله ويظهر رقمه. مفيش أي حاجة بتتكتب قبل ما تراجع الأرقام وتأكد.</p>' +
       '<input type="file" id="impMarksFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><div id="impMarksRes" class="muted"></div>');
     $("#impMarksFile", dlg).onchange = function (e) {
       var f = e.target.files[0]; if (!f) return;
@@ -861,10 +959,10 @@
       if (!/\.xlsx$/i.test(f.name)) { out.textContent = "الملف لازم يكون بصيغة xlsx."; return; }
       var r = new FileReader();
       r.onload = function () {
-        var rows;
+        var rows, shName = "";
         try {
           var wb = XLSX.read(new Uint8Array(r.result), { type: "array" });
-          var shName = wb.SheetNames.filter(function (n) { return /^الدرجات/.test(n); })[0] || wb.SheetNames[0];
+          shName = wb.SheetNames.filter(function (n) { return /^الدرجات/.test(n); })[0] || wb.SheetNames[0];
           rows = XLSX.utils.sheet_to_json(wb.Sheets[shName], { header: 1, raw: true, defval: "" });
         } catch (err) { out.textContent = "تعذر قراءة الملف. تأكد أنه ملف xlsx سليم."; return; }
         var NH = A.normHdr("اسم التلميذ"), hdr = -1, head = [];
@@ -873,52 +971,56 @@
           if (rr.indexOf(NH) >= 0) { hdr = ri; head = (rows[ri] || []); break; }
         }
         if (hdr < 0) { out.textContent = "لم يُعثر على سطر العناوين (عمود «اسم التلميذ»). نزّل النموذج واستخدم نفس العناوين."; return; }
-        var byHdr = {}, subjCols = [], foreign = [];
-        cols.forEach(function (c) { if (c.sub) byHdr[nz(c.h)] = c; });
-        var iCode = -1, iName = -1, iSeat = -1;
-        head.forEach(function (t, i) {
-          var n = nz(t);
-          if (!n) return;
-          if (byHdr[n]) { subjCols.push({ i: i, c: byHdr[n] }); return; }
-          if (n === nz("كود الطالب") || n === nz("الكود")) iCode = i;
-          else if (n === nz("اسم التلميذ") || n === nz("الاسم")) iName = i;
-          else if (n === nz("رقم الجلوس")) iSeat = i;
-          else if (/تقييم|تحريري/.test(n) || A.subjectsOf(g.id).some(function (s) { return n.indexOf(nz(s.name)) === 0; })) foreign.push(String(t).replace(/\s+/g, " "));
-        });
-        if (iName < 0) { out.textContent = "لم يوجد عمود «اسم التلميذ»."; return; }
-        if (!subjCols.length) { out.textContent = "لم يوجد أي عمود درجات يخص مواد هذا الصف."; return; }
-        var list = A.studentsOf(g.id), byCode = {}, bySeat = {}, byName = {};
-        list.forEach(function (s) { if (s.code) byCode[String(s.code)] = s; if (s.seat) bySeat[String(s.seat)] = s; byName[A.normHdr(s.name)] = s; });
-        var errs = [], upd = 0, cells = 0;
-        A.snap();
-        rows.slice(hdr + 1).forEach(function (c, k) {
-          var ln = hdr + 2 + k;
-          var code = iCode >= 0 ? String(c[iCode] == null ? "" : c[iCode]).trim() : "";
-          var seat = iSeat >= 0 ? String(c[iSeat] == null ? "" : c[iSeat]).trim() : "";
-          var nm = A.normHdr(c[iName] == null ? "" : c[iName]);
-          var st = (code && byCode[code]) || (seat && bySeat[seat]) || (nm && byName[nm]) || null;
-          if (!st) { if (code || seat || nm) errs.push("سطر " + ln + ": الطالب غير موجود في " + g.name + (nm ? " (" + String(c[iName]).trim() + ")" : "")); return; }
-          var touched = 0;
-          subjCols.forEach(function (x) {
-            var raw = c[x.i] == null ? "" : String(c[x.i]).trim();
-            if (raw === "") return;
-            if (raw === "غ" || raw === "غائب") { A.setMark(term, st.id, x.c.sub.id, x.c.field, "غ"); touched++; cells++; return; }
-            var v = A.num(A.ar2en(raw));
-            if (typeof v !== "number" || isNaN(v) || v < 0 || v > x.c.max) {
-              errs.push("سطر " + ln + ": " + x.c.sub.name + " " + x.c.lbl + " لازم من 0 إلى " + x.c.max + " (المكتوب: " + raw + ")");
-              return;
-            }
-            A.setMark(term, st.id, x.c.sub.id, x.c.field, v); touched++; cells++;
-          });
-          if (touched) upd++;
-        });
-        A.save();
-        var msg = "تم تحديث درجات " + upd + " طالب (" + cells + " خانة).";
-        if (errs.length) msg += " فيه " + errs.length + " مشكلة.";
-        out.innerHTML = '<p><b>' + esc(msg) + "</b></p>" +
-          (foreign.length ? '<p class="muted">أعمدة اتجاهلت (مش من مواد ' + esc(g.name) + '): ' + esc(foreign.slice(0, 8).join("، ")) + "</p>" : "") +
-          (errs.length ? '<ul class="errs">' + errs.slice(0, 30).map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul>" : "");
-        render();
+        // عنوان الملف: أول خانة فيها كلام فوق سطر العناوين + اسم الورقة
+        var title = "";
+        for (var ti = 0; ti < hdr && !title; ti++) {
+          var tr = rows[ti] || [];
+          for (var tj = 0; tj < tr.length; tj++) { var tv = String(tr[tj] == null ? "" : tr[tj]).trim(); if (tv) { title = tv; break; } }
+        }
+        var metaTxt = title + " " + shName;
+        var fGrade = impGradeOf(metaTxt), fTerm = impTermOf(metaTxt);
+        var metaFrom = title ? "عنوان الملف: «" + title + "»" : "مفيش عنوان في الملف";
+        var need = [], block = [];
+        if (fTerm && fTerm !== term) block.push("الملف بيقول <b>" + esc(A.TERMS[fTerm]) + "</b> والشاشة عليها <b>" + esc(A.TERMS[term]) + "</b>");
+        if (fGrade && fGrade.id !== g.id) block.push("الملف بيقول <b>" + esc(fGrade.name) + "</b> والشاشة عليها <b>" + esc(g.name) + "</b>");
+        if (block.length) {
+          out.className = "";
+          out.innerHTML = '<div class="card warn"><p><b>الملف مرفوض — مفيش أي درجة اتكتبت.</b></p><p>' + block.join("، و") + '.</p>' +
+            '<p class="muted">' + esc(metaFrom) + ' (ورقة «' + esc(shName) + '»). غيّر الصف أو الفصل من الشريط العلوي ليطابق الملف، وبعدها استورد تاني. أو نزّل نموذج الاستيراد للفصل الحالي واملأه.</p></div>';
+          return;
+        }
+        if (!fTerm || !fGrade) need.push(!fTerm && !fGrade ? "الصف والفصل" : (!fTerm ? "الفصل الدراسي" : "الصف"));
+        var P = impMarksPlan(rows, hdr, head, g, term, cols);
+        if (!P.subjCols.length) { out.textContent = "لم يوجد أي عمود درجات يخص مواد هذا الصف."; return; }
+        var h = '<div class="card"><p><b>المراجعة قبل الكتابة</b> — مفيش حاجة اتكتبت لسه.</p>' +
+          '<p>هيتكتب في: <b>' + esc(g.name) + "</b> — <b>" + esc(A.TERMS[term]) + "</b>، عدد المواد: <b>" + A.d(P.subCount) + "</b>، عدد الطلاب: <b>" + A.d(P.plan.length) + "</b>، عدد الخانات: <b>" + A.d(P.cells) + "</b>.</p>" +
+          '<p class="muted">' + esc(metaFrom) + ' — ورقة «' + esc(shName) + '».' +
+          (P.foreign.length ? " أعمدة اتجاهلت (مش من مواد " + esc(g.name) + "): " + esc(P.foreign.slice(0, 8).join("، ")) + "." : "") +
+          (P.empty ? " سطور فاضية اتجاهلت: " + A.d(P.empty) + "." : "") + "</p></div>";
+        if (P.errs.length) {
+          h += '<div class="card warn"><p><b>' + A.d(P.errs.length) + " سطر مرفوض</b> (مفيش أي خانة منهم هتتكتب):</p><ul class=\"errs\">" +
+            P.errs.slice(0, 40).map(function (x) { return "<li>سطر " + A.d(x.ln) + (x.name ? " (" + esc(x.name) + ")" : "") + ": " + esc(x.why.join(" / ")) + "</li>"; }).join("") +
+            "</ul>" + (P.errs.length > 40 ? '<p class="muted">و' + A.d(P.errs.length - 40) + " سطر كمان.</p>" : "") + "</div>";
+        }
+        if (!P.plan.length) { h += '<p class="muted">مفيش أي سطر صالح للكتابة.</p>'; out.className = ""; out.innerHTML = h; return; }
+        var btn = "اكتب " + A.d(P.cells) + " خانة في " + esc(g.name) + " — " + esc(A.TERMS[term]);
+        h += '<div class="card"><p>' + (need.length
+          ? '<b class="warn">الملف مش فيه بيانات موثوقة للـ' + esc(need.join(" و")) + '.</b> راجع إن الأرقام دي بتاعة <b>' + esc(g.name) + " — " + esc(A.TERMS[term]) + "</b> قبل ما تأكد:"
+          : 'الملف مطابق للصف والفصل اللي على الشاشة.') + "</p>" +
+          (need.length ? '<p><label><input type="checkbox" id="impOk"> أؤكد إن الدرجات دي تخص <b>' + esc(g.name) + " — " + esc(A.TERMS[term]) + "</b></label></p>" : "") +
+          '<div class="toolbar"><button type="button" class="primary" id="impGo"' + (need.length ? " disabled" : "") + ">" + btn + "</button></div></div>";
+        out.className = "";
+        out.innerHTML = h;
+        var ok = $("#impOk", dlg), go = $("#impGo", dlg);
+        if (ok) ok.onchange = function () { go.disabled = !ok.checked; };
+        go.onclick = function () {
+          A.snap();
+          P.plan.forEach(function (p) { p.sets.forEach(function (s) { A.setMark(term, p.st.id, s.sub.id, s.field, s.val); }); });
+          A.save();
+          out.innerHTML = '<div class="card"><p><b>تم:</b> اتكتبت ' + A.d(P.cells) + " خانة لـ " + A.d(P.plan.length) + " طالب في " + esc(g.name) + " — " + esc(A.TERMS[term]) + "." +
+            (P.errs.length ? " و" + A.d(P.errs.length) + " سطر مرفوض زي ما هو فوق." : "") + ' يمكنك التراجع بزر «↶ تراجع» في شاشة الرصد.</p></div>';
+          render();
+        };
       };
       r.readAsArrayBuffer(f);
     };
