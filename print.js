@@ -104,6 +104,106 @@
 
   var B = {};
 
+  // =====================================================================
+  //  تقسيم الصفحات بالقياس الفعلي
+  //  قبل كده كان كل كشف بيفترض عدد سطور ثابت لكل صفحة، فلما الاسم ياخد ٣ أو ٤
+  //  سطور كان السطور الأخيرة بتطلع بره الصفحة وتتقص (وبتختفي معاها أرقام الجلوس
+  //  والتذييل). هنا بنحط كل السطور في صفحة مخفية بنفس الستايل ونقيس ارتفاع كل
+  //  سطر فعليًا، وبعدين نوزّعهم على صفحات في حدود المساحة المتاحة فعلًا.
+  // =====================================================================
+  function probeHost() {
+    var host = document.createElement("div");
+    host.className = "preview";
+    host.style.cssText = "position:fixed;left:-30000px;top:0;width:340mm;visibility:hidden;pointer-events:none;z-index:-1";
+    document.body.appendChild(host);
+    return host;
+  }
+  // rows: مصفوفة HTML لكل سطر (<tr>…</tr>) — ترجع مصفوفة صفحات، كل صفحة فهارس السطور
+  function splitByHeight(rows, ctx) {
+    if (!rows.length) return [];
+    var host = probeHost();
+    var pg = document.createElement("section");
+    pg.className = "pg " + (ctx.land ? "land " : "") + (ctx.cls || "");
+    pg.innerHTML = (ctx.head || "") + '<div class="pbody"></div>' + (ctx.foot || "");
+    host.appendChild(pg);
+    var box = pg.querySelector(".pbody");
+    var afterHtml = ctx.after || "", noteHtml = ctx.note || "";
+    box.innerHTML = (ctx.before || "") +
+      '<table class="' + (ctx.tblCls || "pf-tbl") + '"><thead>' + (ctx.thead || "") + "</thead><tbody>" + rows.join("") + "</tbody></table>" +
+      '<div class="pafter">' + afterHtml + "</div><div class=\"pnote\">" + noteHtml + "</div>";
+    var cs = getComputedStyle(pg), padT = parseFloat(cs.paddingTop) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+    var pgR = pg.getBoundingClientRect(), boxR = box.getBoundingClientRect();
+    var tbl = box.querySelector("table"), th = tbl.querySelector("thead");
+    var footEl = pg.lastElementChild;
+    var headUsed = boxR.top - pgR.top - padT;
+    var footH = footEl ? footEl.getBoundingClientRect().height : 0;
+    var avail = pg.clientHeight - padT - padB - headUsed - footH;
+    var tblTop = tbl.getBoundingClientRect().top - boxR.top;
+    var theadH = th ? th.getBoundingClientRect().height : 0;
+    function blockH(html, sel) {
+      if (!html) return 0;
+      var el = box.querySelector(sel); if (!el) return 0;
+      var st = getComputedStyle(el);
+      return el.getBoundingClientRect().height + (parseFloat(st.marginTop) || 0) + (parseFloat(st.marginBottom) || 0);
+    }
+    var afterH = blockH(afterHtml, ".pafter"), noteH = blockH(noteHtml, ".pnote");
+    var trs = box.querySelectorAll("tbody tr"), hs = [], i;
+    for (i = 0; i < trs.length; i++) hs.push(trs[i].getBoundingClientRect().height);
+    document.body.removeChild(host);
+    var LIM = avail - (tblTop + theadH + afterH) - 2; // 2px أمان
+    if (LIM < 10) LIM = 10;
+    var pages = [], cur = [], used = 0;
+    for (i = 0; i < hs.length; i++) {
+      if (cur.length && used + hs[i] > LIM) { pages.push(cur); cur = []; used = 0; }
+      cur.push(i); used += hs[i];
+    }
+    if (cur.length) pages.push(cur);
+    // الملاحظة الطويلة بتحتاج مساحة في آخر صفحة: ننقل سطور من آخر صفحة لصفحة جديدة لحد ما تدخل
+    if (noteH > 0 && noteH + (tblTop + theadH) < avail) {
+      var guard = 0;
+      while (guard++ < 200 && pages.length) {
+        var last = pages[pages.length - 1], u = 0;
+        last.forEach(function (k) { u += hs[k]; });
+        if (u + noteH <= LIM) break;
+        var carry = [];
+        while (pages.length) {
+          var L2 = pages[pages.length - 1], u2 = 0;
+          L2.forEach(function (k) { u2 += hs[k]; });
+          if (u2 + noteH <= LIM) break;
+          carry.push(L2.pop());
+          if (!L2.length) pages.pop();
+        }
+        carry.reverse();
+        var c2 = [], u3 = 0;
+        carry.forEach(function (k) {
+          if (c2.length && u3 + hs[k] > LIM) { pages.push(c2); c2 = []; u3 = 0; }
+          c2.push(k); u3 += hs[k];
+        });
+        if (c2.length) pages.push(c2);
+        if (!carry.length) break;
+      }
+    }
+    // موازنة: نوزّع السطور على الصفحات بالتساوي بدل ما آخر صفحة يطلع فيها سطر واحد
+    if (pages.length > 1) {
+      var totalUsed = 0;
+      hs.forEach(function (h) { totalUsed += h; });
+      var avg = totalUsed / pages.length;
+      for (var pi = pages.length - 1; pi > 0; pi--) {
+        var lastP = pages[pi], prevP = pages[pi - 1];
+        if (!lastP.length || !prevP.length) continue;
+        var uL = 0;
+        lastP.forEach(function (k) { uL += hs[k]; });
+        var tgt = Math.min(avg * 0.95, LIM - (pi === pages.length - 1 ? noteH : 0));
+        while (prevP.length > 1) {
+          var rr = prevP[prevP.length - 1];
+          if (uL + hs[rr] > tgt) break;
+          prevP.pop(); lastP.unshift(rr); uL += hs[rr];
+        }
+      }
+    }
+    return pages;
+  }
+
   // ---------------------------------------------------------------- شيت الكنترول
   // جدول واحد شامل كل المواد، أعمدة ضيقة، ورقة A4 أفقية واحدة
   B.control = function (g) {
@@ -114,43 +214,41 @@
     if (!subs.length) return "<p>لا توجد مواد لهذا الصف.</p>";
     var n = subs.length;
     var cls = n > 13 ? " xtight" : (n > 9 ? " tight" : "");
-    var per = n > 13 ? 28 : (n > 9 ? 30 : 34);
     var outs = subs.filter(function (s) { return !s.inTotal; });
-    var pages = chunk(list, per);
-    var bodies = pages.map(function (pg, pi) {
-      var h = '<table class="pf-tbl ctl' + cls + '"><thead><tr>' +
-        '<th rowspan="2" class="c-m">م</th><th rowspan="2" class="c-nm">الاسم</th><th rowspan="2" class="c-st">الجلوس</th>';
+    var thead = '<tr><th rowspan="2" class="c-m">م</th><th rowspan="2" class="c-nm">الاسم</th><th rowspan="2" class="c-st">الجلوس</th>';
+    subs.forEach(function (s) {
+      thead += '<th colspan="' + (r2 ? 1 : 3) + '" class="c-sub' + (s.inTotal ? "" : " out") + '"><span class="v">' + esc(s.name) + "</span></th>";
+    });
+    if (!r2) thead += '<th rowspan="2" class="c-tot">المجموع</th><th rowspan="2" class="c-pct">%</th><th rowspan="2" class="c-gr">التقدير</th><th rowspan="2" class="c-rk">الترتيب</th>';
+    thead += '<th rowspan="2" class="c-res">النتيجة</th></tr><tr>';
+    subs.forEach(function (s) {
+      thead += r2 ? "<th class='c-s'>درجة</th>" : "<th class='c-s'>تقييم " + A.d(s.a) + "</th><th class='c-s'>تحريري " + A.d(s.w) + "</th><th class='c-s'>جملة " + A.d(s.a + s.w) + "</th>";
+    });
+    thead += "</tr>";
+    var rh = list.map(function (st, i) {
+      var c = A.calc(st, term), byId = {};
+      c.rows.forEach(function (r) { byId[r.sub.id] = r; });
+      var row = "<tr><td>" + A.d(i + 1) + "</td><td class='nm'>" + esc(st.name) + "</td><td>" + A.d(esc(st.seat)) + "</td>";
       subs.forEach(function (s) {
-        h += '<th colspan="' + (r2 ? 1 : 3) + '" class="c-sub' + (s.inTotal ? "" : " out") + '"><span class="v">' + esc(s.name) + "</span></th>";
+        var r = byId[s.id], cl = r && r.pass === false ? " fail" : "";
+        if (r2) row += "<td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
+        else row += "<td>" + (r && r.a != null ? A.d(r.a) : "") + "</td><td>" + (r && r.w != null ? A.d(r.w) : "") + "</td><td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
       });
-      if (!r2) h += '<th rowspan="2" class="c-tot">المجموع</th><th rowspan="2" class="c-pct">%</th><th rowspan="2" class="c-gr">التقدير</th><th rowspan="2" class="c-rk">الترتيب</th>';
-      h += '<th rowspan="2" class="c-res">النتيجة</th></tr><tr>';
-      subs.forEach(function (s) {
-        h += r2 ? "<th class='c-s'>درجة</th>" : "<th class='c-s'>تقييم " + A.d(s.a) + "</th><th class='c-s'>تحريري " + A.d(s.w) + "</th><th class='c-s'>جملة " + A.d(s.a + s.w) + "</th>";
-      });
-      h += "</tr></thead><tbody>";
-      pg.forEach(function (st, i) {
-        var c = A.calc(st, term), byId = {};
-        c.rows.forEach(function (r) { byId[r.sub.id] = r; });
-        h += "<tr><td>" + A.d(pi * per + i + 1) + "</td><td class='nm'>" + esc(st.name) + "</td><td>" + A.d(esc(st.seat)) + "</td>";
-        subs.forEach(function (s) {
-          var r = byId[s.id], cl = r && r.pass === false ? " fail" : "";
-          if (r2) h += "<td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
-          else h += "<td>" + (r && r.a != null ? A.d(r.a) : "") + "</td><td>" + (r && r.w != null ? A.d(r.w) : "") + "</td><td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
-        });
-        if (!r2) h += "<td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "</td><td>" + esc(c.grade) + "</td><td>" + A.d(ranks[st.id] || "") + "</td>";
-        h += "<td>" + esc(c.na ? "" : c.result) + "</td></tr>";
-      });
-      h += "</tbody></table>";
-      if (pi === pages.length - 1) {
-        h += '<div class="pf-note">' + (outs.length ? "الأعمدة الرمادية مواد خارج المجموع: تُرصد وتظهر ولا تُضاف إلى المجموع الكلي ولا إلى النسبة. " : "") +
-          "النجاح في المادة: 30% على الأقل من درجة امتحان نهاية الفصل الثاني مقابل نهايته العظمى (18 من 60 بالافتراضي)، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. المادة دون المستوى لها دور ثانٍ، ولو بقي الطالب دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026)." + decreeScope() + "</div>";
-      }
+      if (!r2) row += "<td>" + A.d(c.total) + "</td><td>" + A.d(c.pct) + "</td><td>" + esc(c.grade) + "</td><td>" + A.d(ranks[st.id] || "") + "</td>";
+      row += "<td>" + esc(c.na ? "" : c.result) + "</td></tr>";
+      return row;
+    });
+    var note = '<div class="pf-note">' + (outs.length ? "الأعمدة الرمادية مواد خارج المجموع: تُرصد وتظهر ولا تُضاف إلى المجموع الكلي ولا إلى النسبة. " : "") +
+      "النجاح في المادة: 30% على الأقل من درجة امتحان نهاية الفصل الثاني مقابل نهايته العظمى (18 من 60 بالافتراضي)، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. المادة دون المستوى لها دور ثانٍ، ولو بقي الطالب دون المستوى يعيد السنة. من يقل حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة (قرار 151/2026)." + decreeScope() + "</div>";
+    var title = "شيت الكنترول";
+    var chunks = splitByHeight(rh, { land: true, cls: "land", head: phead(title, "", termTitle(g)), foot: pfoot(1, 1, ""), thead: thead, tblCls: "pf-tbl ctl" + cls, note: note });
+    var bodies = chunks.map(function (ix, pi) {
+      var h = '<table class="pf-tbl ctl' + cls + '"><thead>' + thead + "</thead><tbody>" + ix.map(function (i) { return rh[i]; }).join("") + "</tbody></table>";
+      if (pi === chunks.length - 1) h += note;
       return h;
     });
-    return doc({ title: "شيت الكنترول", left: "", right: termTitle(g), cls: "land", pages: bodies });
+    return doc({ title: title, left: "", right: termTitle(g), cls: "land", pages: bodies });
   };
-
   // ---------------------------------------------------------------- الشهادة
   // نموذج المدرسة: رأس + شريط + بيانات الطالب + شريط التقييم المختصر
   // + المواد المضافة + المواد غير المضافة + سطر المجاميع + توقيعات + تذييل
@@ -272,19 +370,20 @@
     if (!list.length) return "<p>لا يوجد طلاب موزعون على لجان.</p>";
     var by = {};
     list.forEach(function (s) { (by[s.committee] = by[s.committee] || []).push(s); });
+    var thead = '<tr><th class="c-m">م</th><th>الاسم</th><th class="c-st">رقم الجلوس</th><th>توقيع الطالب</th><th>ملاحظات</th></tr>';
+    var head = phead("كشف حضور اللجان", "", termTitle(g)), foot = pfoot(1, 1, "");
     var bodies = [];
     Object.keys(by).sort(function (a, b) { return a - b; }).forEach(function (no) {
       var c = db.committees.filter(function (x) { return String(x.no) === no; })[0];
-      chunk(by[no], 20).forEach(function (pg, pi) {
-        bodies.push('<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>" +
-          '<table class="pf-tbl big"><thead><tr><th class="c-m">م</th><th>الاسم</th><th class="c-st">رقم الجلوس</th><th>توقيع الطالب</th><th>ملاحظات</th></tr></thead><tbody>' +
-          pg.map(function (s, i) { return "<tr><td>" + A.d(pi * 20 + i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td><td></td><td></td></tr>"; }).join("") +
-          '</tbody></table><div class="pf-line">إجمالي طلاب اللجنة: ' + A.d(by[no].length) + " &nbsp;&nbsp; الحاضرون: ........ &nbsp;&nbsp; الغائبون: ........</div>");
+      var before = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
+      var after = '<div class="pf-line">إجمالي طلاب اللجنة: ' + A.d(by[no].length) + " &nbsp;&nbsp; الحاضرون: ........ &nbsp;&nbsp; الغائبون: ........</div>";
+      var rh = by[no].map(function (s, i) { return "<tr><td class='c-m'>" + A.d(i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td><td></td><td></td></tr>"; });
+      splitByHeight(rh, { head: head, foot: foot, thead: thead, tblCls: "pf-tbl big", before: before, after: after }).forEach(function (ix) {
+        bodies.push(before + '<table class="pf-tbl big"><thead>' + thead + "</thead><tbody>" + ix.map(function (i) { return rh[i]; }).join("") + "</tbody></table>" + after);
       });
     });
     return doc({ title: "كشف حضور اللجان", left: "", right: termTitle(g), pages: bodies });
   };
-
   // ---------------------------------------------------------------- أغلفة
   function coverTable(rows) {
     return '<table class="pf-tbl big form"><tbody>' + rows.map(function (r) {
@@ -344,11 +443,14 @@
   // ---------------------------------------------------------------- الكشوف
   function listDoc(title, g, rows, cols, per, cls) {
     if (!rows.length) return "<p>لا توجد بيانات.</p>";
-    per = per || 16;
-    var bodies = chunk(rows, per).map(function (pg, pi) {
-      return '<table class="pf-tbl ' + (cls === "small" ? "" : "big") + '"><thead><tr><th class="c-m">م</th>' + cols.map(function (c) { return "<th>" + c[0] + "</th>"; }).join("") + "</tr></thead><tbody>" +
-        pg.map(function (r, i) { return "<tr><td>" + A.d(pi * per + i + 1) + "</td>" + cols.map(function (c) { return "<td" + (c[2] ? ' class="nm"' : "") + ">" + c[1](r) + "</td>"; }).join("") + "</tr>"; }).join("") +
-        "</tbody></table>";
+    var tblCls = "pf-tbl " + (cls === "small" ? "" : "big");
+    var thead = '<tr><th class="c-m">م</th>' + cols.map(function (c) { return "<th>" + c[0] + "</th>"; }).join("") + "</tr>";
+    var rh = rows.map(function (r, i) {
+      return "<tr><td class='c-m'>" + A.d(i + 1) + "</td>" + cols.map(function (c) { return "<td" + (c[2] ? ' class="nm"' : "") + ">" + c[1](r) + "</td>"; }).join("") + "</tr>";
+    });
+    var chunks = splitByHeight(rh, { head: phead(title, "", termTitle(g)), foot: pfoot(1, 1, ""), thead: thead, tblCls: tblCls });
+    var bodies = chunks.map(function (ix) {
+      return '<table class="' + tblCls + '"><thead>' + thead + "</thead><tbody>" + ix.map(function (i) { return rh[i]; }).join("") + "</tbody></table>";
     });
     return doc({ title: title, left: "", right: termTitle(g), pages: bodies });
   }
@@ -394,6 +496,11 @@
     pageStyle(d[2]); state.__land = d[2] === "L";
     $("#pv").innerHTML = B[d[0]](g);
   }
+  // القياس محتاج الخطوط تكون محمّلة، وإلا الارتفاعات بتتحسب بخط بديل — نعيد التوليد لما تجهز
+  var fontsOk = !(document.fonts && document.fonts.ready);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () {
+    if (!fontsOk) { fontsOk = true; if (state.pdoc && $("#pv")) gen(); }
+  });
   H.pdoc = function (el) { state.pdoc = el.dataset.d; A.render(); };
   H.printMarks = function () { state.pdoc = "control"; location.hash = "#print"; if ((location.hash || "") === "#print") A.render(); };
   H.doPrint = function () {

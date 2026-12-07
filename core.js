@@ -519,11 +519,21 @@ var App = window.App = {};
   };
 
   // ---- national ID helpers
+  // رسالة واحدة للرقم القومي غير الصالح: الطول، رقم القرن، أو تاريخ مش موجود في التقويم
+  App.NID_MSG = "الرقم القومي لازم يكون 14 رقم وتاريخ ميلاد صحيح";
+  // رقم القرن (أول رقم) لازم 2 أو 3، والتاريخ لازم يكون تاريخ حقيقي (مش 31 فبراير) ومش في المستقبل
   App.nidInfo = function (nid) {
     if (!/^\d{14}$/.test(nid || "")) return null;
     var c = nid[0], yy = nid.slice(1, 3), mm = nid.slice(3, 5), dd = nid.slice(5, 7);
-    var year = (c === "2" ? 1900 : c === "3" ? 2000 : 0) + parseInt(yy, 10);
-    if (!year || +mm < 1 || +mm > 12 || +dd < 1 || +dd > 31) return null;
+    if (c !== "2" && c !== "3") return null;
+    var year = (c === "2" ? 1900 : 2000) + parseInt(yy, 10);
+    var m = +mm, d = +dd;
+    if (m < 1 || m > 12 || d < 1) return null;
+    var dim = [31, (year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+    if (d > dim) return null;
+    var dt = new Date(year, m - 1, d);
+    if (dt.getFullYear() !== year || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    if (dt.getTime() > Date.now()) return null;
     return { birth: year + "-" + mm + "-" + dd, gender: parseInt(nid[12], 10) % 2 ? "ذكر" : "أنثى" };
   };
 

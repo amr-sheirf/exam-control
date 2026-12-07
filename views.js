@@ -365,7 +365,7 @@
   var editingStu = null;
   function stuValidate(o) {
     if (!o.name) return "الاسم مطلوب";
-    if (o.nid && !/^\d{14}$/.test(o.nid)) return "الرقم القومي لازم يكون 14 رقم";
+    if (o.nid && !A.nidInfo(o.nid)) return A.NID_MSG;
     if (o.code) { var dc = db.students.filter(function (x) { return x !== editingStu && x.code === o.code; })[0]; if (dc) return "كود الطالب مسجل للطالب: " + dc.name; }
     var dup = db.students.filter(function (x) { return x !== editingStu && ((o.seat && x.seat === o.seat) || (o.nid && x.nid === o.nid) || (o.secret && x.secret === o.secret)); })[0];
     if (dup) return dup.seat === o.seat && o.seat ? "رقم الجلوس مستخدم مع: " + dup.name : (dup.nid === o.nid && o.nid ? "الرقم القومي مسجل للطالب: " : "الرقم السري مستخدم مع: ") + (dup.nid === o.nid && o.nid ? dup.name : dup.name);
@@ -495,7 +495,7 @@
       "أعمدة «رقم/اللجنة» و«الرقم السري/نصف العام» و«الرقم السري/آخر العام» عناوينهم على سطرين داخل الخلية، وده طبيعي.",
       "عمود «م» ترقيم فقط ويُهمل عند الاستيراد. أي عمود زائد يُهمل كذلك.",
       "اسم التلميذ إجباري، وباقي الأعمدة اختيارية.",
-      "الرقم القومي لازم 14 رقم بالظبط لو كتبته، والسطر اللي فيه رقم ناقص أو زيادة يُرفض ويظهر رقمه في تقرير الاستيراد.",
+      "الرقم القومي لازم 14 رقم بالظبط وتاريخ ميلاد صحيح (أول رقم 2 أو 3، والشهر واليوم موجودين فعلًا في التقويم)، والسطر اللي فيه رقم ناقص أو زيادة أو تاريخ مش حقيقي يُرفض ويظهر رقمه في تقرير الاستيراد.",
       "الكود والرقم القومي لا يتكرران. السطر المكرر يُرفض ويظهر في التقرير برقم سطره في الملف.",
       "النوع: ذكر أو أنثى (يُؤخذ من الرقم القومي لو تُرك فارغًا).",
       "الديانة: مسلم أو مسيحي.",
@@ -552,7 +552,7 @@
           if (!o.name && !o.nid && !o.code) return;
           KEYS.forEach(function (kk) { if (o[kk] != null && o[kk] !== "") o[kk] = A.ar2en(o[kk]); });
           if (!o.name) { errs.push("سطر " + ln + ": اسم التلميذ فارغ"); return; }
-          if (o.nid && !/^\d{14}$/.test(o.nid)) { errs.push("سطر " + ln + ": الرقم القومي لازم 14 رقم (المكتوب: " + o.nid + ")"); return; }
+          if (o.nid && !A.nidInfo(o.nid)) { errs.push("سطر " + ln + ": " + A.NID_MSG + " (المكتوب: " + o.nid + ")"); return; }
           if (o.code && codes[o.code]) { errs.push("سطر " + ln + ": الكود " + o.code + " مستخدم قبل كده"); return; }
           if (o.nid && nids[o.nid]) { errs.push("سطر " + ln + ": الرقم القومي " + o.nid + " مسجل لطالب تاني"); return; }
           var inf = A.nidInfo(o.nid);
