@@ -175,18 +175,18 @@ dialog h2,dialog h3{margin-top:0}
 /* شهادة تقدير: الإطار المزخرف (نموذج المستخدم) */
 .pg.praise{position:relative;padding:0;background:#fff}
 .pz{position:absolute;inset:0;background:url("assets/praise-frame.jpg") center/100% 100% no-repeat}
-.pz-logo{position:absolute;top:9.2%;left:50%;transform:translateX(-50%);width:13.6%;aspect-ratio:1;display:grid;place-items:center}
+.pz-logo{position:absolute;top:8.4%;left:50%;transform:translateX(-50%);width:17%;aspect-ratio:1;display:grid;place-items:center}
 .pz-logo img{max-width:100%;max-height:100%;object-fit:contain}
-.pz-t{position:absolute;left:15%;right:15%;text-align:center;color:#1B2A5B;line-height:1.4}
-.pz-title{top:27.6%;font-size:30pt;font-weight:800;letter-spacing:1px}
-.pz-school{top:38.8%;font-size:15pt;font-weight:700}
-.pz-give{top:44.3%;font-size:12.5pt}
-.pz-name{top:49.8%;font-size:25pt;font-weight:800}
-.pz-reason{top:59.2%;font-size:12.5pt}
-.pz-wish{top:68.2%;font-size:15pt;font-weight:700}
-.pz-sigs{position:absolute;top:79.2%;left:21%;right:21%;display:flex;justify-content:space-around;text-align:center;color:#1B2A5B}
-.pz-sigs b{display:block;font-size:10.5pt;font-weight:700}
-.pz-sigs span{display:block;font-size:13pt;margin-top:1.2mm}
+.pz-t{position:absolute;left:14%;right:14%;text-align:center;color:#1B2A5B;line-height:1.32}
+.pz-title{top:27%;font-size:46pt;font-weight:800;letter-spacing:1px}
+.pz-school{top:39%;font-size:22pt;font-weight:700}
+.pz-give{top:45.2%;font-size:19pt}
+.pz-name{top:50.4%;font-size:48pt;font-weight:800;line-height:1.2}
+.pz-reason{top:63.6%;font-size:19pt}
+.pz-wish{top:71.4%;font-size:23pt;font-weight:700}
+.pz-sigs{position:absolute;top:80.6%;left:19%;right:19%;display:flex;justify-content:space-around;text-align:center;color:#1B2A5B}
+.pz-sigs b{display:block;font-size:14pt;font-weight:700}
+.pz-sigs span{display:block;font-size:20pt;margin-top:2mm}
 .notice{border:1px dashed #555;padding:3mm 4mm;margin-bottom:3mm;height:56mm;overflow:hidden;font-size:9.5pt;line-height:1.6}
 .notice h3{margin:0 0 1.5mm;color:#5B2416;font-size:11pt}
 #printArea{display:none}

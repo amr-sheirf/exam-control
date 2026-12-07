@@ -234,12 +234,16 @@
     var st0 = db.settings;
     var bodies = list.map(function (st) {
       var fem = st.gender === "أنثى";
+      var nm = st.name || "", sc = st0.school || "";
+      // مقاسات بتصغر لو الاسم أو اسم المدرسة طويل، عشان ما يخرجش بره الإطار
+      var nSz = nm.length > 26 ? 32 : nm.length > 21 ? 40 : nm.length > 17 ? 44 : 48;
+      var scSz = sc.length > 34 ? 16 : sc.length > 26 ? 19 : 22;
       return '<div class="pz">' +
         '<div class="pz-logo">' + (st0.logo ? '<img src="' + st0.logo + '" alt="">' : "") + "</div>" +
         '<div class="pz-t pz-title">شهادة تقدير</div>' +
-        '<div class="pz-t pz-school">يسر إدارة ' + esc(st0.school || "") + "</div>" +
+        '<div class="pz-t pz-school" style="font-size:' + scSz + 'pt">يسر إدارة ' + esc(sc) + "</div>" +
         '<div class="pz-t pz-give">منح هذه الشهادة الى ' + (fem ? "الطالبة" : "الطالب") + "</div>" +
-        '<div class="pz-t pz-name">' + esc(st.name) + "</div>" +
+        '<div class="pz-t pz-name" style="font-size:' + nSz + 'pt">' + esc(nm) + "</div>" +
         '<div class="pz-t pz-reason">لتفوق' + (fem ? "ها" : "ه") + " في اختبارات " + esc(termName()) + " للعام الدراسي " + A.d(esc(st0.year)) + "</div>" +
         '<div class="pz-t pz-wish">مع أطيب التمنيات</div>' +
         '<div class="pz-sigs">' +
