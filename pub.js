@@ -129,7 +129,6 @@
   A.pubDialog = function (term) {
     var dlg = A.$("#dlg"), E = A.esc, link = A.pubLink(term), cfg = A.pubCfg(), chk = A.pubCheck(term);
     var h = '<div class="mbody"><h3>' + E(A.pubTermName(term)) + '</h3>';
-    h += '<p class="muted">الصفحة المنشورة: <a id="plink" href="' + E(link) + '" target="_blank" rel="noopener">' + E(link) + '</a></p>';
     if (chk.missing.length) {
       h += '<div class="card"><b>مش هينفع النشر دلوقتي — فيه بيانات ناقصة:</b><ul style="margin:8px 18px 0;padding:0">';
       chk.missing.slice(0, 12).forEach(function (m) {
@@ -156,21 +155,28 @@
       if (r && r !== A.pubRepo()) A.pubSet({ repo: r });
       if (b) A.pubSet({ base: b }); else A.pubSet({ base: null });
       link = A.pubLink(term);
-      var a = A.$("#plink", dlg); if (a) { a.textContent = link; a.href = link; }
     }
     A.$("#pbase", dlg).oninput = function () {
       var b = normBase(this.value); if (!b) return;
       link = b + A.pubFile(term);
-      var a = A.$("#plink", dlg); if (a) { a.textContent = link; a.href = link; }
     };
     A.$("#pclose", dlg).onclick = function () { dlg.close(); };
-    A.$("#pcopy", dlg).onclick = function () { try { navigator.clipboard.writeText(link); msg.textContent = "اتنسخ الرابط."; } catch (e) { msg.textContent = link; } };
+    A.$("#pcopy", dlg).onclick = function () {
+      var done = function () { msg.textContent = "تم نسخ الرابط"; };
+      var fb = function () {
+        try {
+          var t = document.createElement("textarea"); t.value = link; t.style.position = "fixed"; t.style.opacity = "0";
+          document.body.appendChild(t); t.select(); document.execCommand("copy"); document.body.removeChild(t); done();
+        } catch (e) { msg.textContent = "مش قادر أنسخ تلقائيًا."; }
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, fb); else fb();
+    };
     A.$("#pgo", dlg).onclick = function () {
       saveCfg();
       if (!A.pubCfg().token) { msg.textContent = "لازم تلصق توكن جيت هاب مرة واحدة الأول."; return; }
       msg.textContent = "بيتم النشر…";
       A.pubPush(term, function (ok, code, j) {
-        if (ok) msg.innerHTML = "تم النشر ✅ — الصفحة بتظهر خلال دقيقة تقريبًا: <a href='" + link + "' target='_blank'>" + link + "</a>";
+        if (ok) msg.textContent = "تم النشر ✅ — الصفحة بتظهر خلال دقيقة تقريبًا. اضغط «نسخ الرابط» وخده.";
         else msg.textContent = "فشل النشر: " + ((j && (j.message || (j.error && j.error.message))) || ("كود " + code)) + (code === 401 ? " — التوكن مش صح أو منتهي." : code === 404 ? " — المستودع مش موجود أو التوكن مالوش صلاحية عليه." : "");
       });
     };
