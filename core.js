@@ -501,6 +501,8 @@ var App = window.App = {};
       if (yfKnown) res = yf.length ? (decree ? "دور ثان" : "راسب") : "ناجح";
       else res = fails.length ? (decree ? "دور ثان" : "راسب") : (pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح");
     } else res = pct + 1e-9 < gate ? "برنامج علاجي" : "ناجح";
+    // الغايب في كل المواد: نتيجته في الدور الأول «غايب»، وفي الدور الثاني «دور ثان»
+    if (term === "t1" && App.absAll(st, term, subs)) res = "غايب";
     var at = App.att(st), attBlock = false;
     if (at.fail && (res === "ناجح" || res === "دور ثان")) { res = "راسب بسبب نسبة الحضور"; attBlock = true; }
     return { rows: rows, total: App.r1(total), max: max, pct: App.r1(pct), grade: missing ? "" : gradeLabel(pct), fails: fails, missing: missing, result: res, complete: !missing, att: at, attFail: attBlock };

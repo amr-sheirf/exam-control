@@ -762,7 +762,7 @@
     h += "</tr>";
     return h;
   }
-  function resClass(r) { return r === "ناجح" ? "ok" : (r === "راسب" || r === "برنامج علاجي" || r === "راسب بسبب نسبة الحضور") ? "bad" : r === "دور ثان" ? "mid" : ""; }
+  function resClass(r) { return r === "ناجح" ? "ok" : (r === "راسب" || r === "برنامج علاجي" || r === "راسب بسبب نسبة الحضور" || r === "غايب") ? "bad" : r === "دور ثان" ? "mid" : ""; }
   V.marks_after = function () {
     var tbl = $("#mtbl"); if (!tbl) return;
     tbl.addEventListener("change", function (e) {
@@ -1051,7 +1051,7 @@
     var list = A.studentsOf(g.id), subs = A.subjectsOf(g.id), ranks = term === "r2" ? {} : A.ranks(g.id, term);
     var rows = list.map(function (s) { return { s: s, c: A.calc(s, term) }; });
     if (term === "r2") rows = rows.filter(function (x) { return !x.c.na; });
-    var cnt = { "ناجح": 0, "دور ثان": 0, "راسب": 0, "برنامج علاجي": 0, "راسب بسبب نسبة الحضور": 0, "غير مكتمل": 0 };
+    var cnt = { "ناجح": 0, "دور ثان": 0, "راسب": 0, "برنامج علاجي": 0, "راسب بسبب نسبة الحضور": 0, "غايب": 0, "غير مكتمل": 0 };
     rows.forEach(function (x) { cnt[x.c.result] = (cnt[x.c.result] || 0) + 1; });
     var done = rows.filter(function (x) { return x.c.complete; });
     var tots = done.map(function (x) { return x.c.pct; });
@@ -1062,7 +1062,7 @@
     h += '<div class="card"><div class="toolbar"><h3 style="margin:0">إحصاء ' + (term === "t1" ? "الفصل الدراسي الأول" : A.TERMS[term]) + '</h3><label>الفصل <select id="rs">' + opt(classesOf(g.id), scls, "كل الفصول") + '</select></label><a class="btn" href="#print">طباعة الإحصاء</a></div>';
     h += '<div class="wrap">' + A.statHtml(g, term, scls) + '</div>';
     h += '<p class="note">حاضرون = المقيّدون ناقص من غاب في كل المواد: المادة تُحسب غياب بس لو كل مكوناتها «غ»، وأي درجة رقمية في مادة تعني إنه حاضر فيها. الطالب اللي فيه أي خانة فاضية في رصده يُحسب «غير مكتمل» ومش غايب، ومش بيدخل في الغائبين ولا في البرنامج العلاجي. له برنامج علاجي = من نسبته أقل من 50% بعد استبعاد الغائبين. النسبة = ناجحون ÷ حاضرون. نسبة الحضور تُحسب على الفصلين مع بعض (أيام الحضور ÷ أيام الدراسة في الفصلين).</p>';
-    h += '<p class="muted">ناجح: ' + A.d(cnt["ناجح"] || 0) + ' — دور ثانٍ: ' + A.d(cnt["دور ثان"] || 0) + ' — برنامج علاجي: ' + A.d(cnt["برنامج علاجي"] || 0) + ' — راسب: ' + A.d(cnt["راسب"] || 0) + ' — راسب بسبب نسبة الحضور: ' + A.d(cnt["راسب بسبب نسبة الحضور"] || 0) + ' — غير مكتمل: ' + A.d(cnt["غير مكتمل"] || 0) + ' — متوسط النسبة المئوية: ' + A.d(avg) + '%</p>';
+    h += '<p class="muted">ناجح: ' + A.d(cnt["ناجح"] || 0) + ' — دور ثانٍ: ' + A.d(cnt["دور ثان"] || 0) + ' — برنامج علاجي: ' + A.d(cnt["برنامج علاجي"] || 0) + ' — راسب: ' + A.d(cnt["راسب"] || 0) + ' — راسب بسبب نسبة الحضور: ' + A.d(cnt["راسب بسبب نسبة الحضور"] || 0) + ' — غايب: ' + A.d(cnt["غايب"] || 0) + ' — غير مكتمل: ' + A.d(cnt["غير مكتمل"] || 0) + ' — متوسط النسبة المئوية: ' + A.d(avg) + '%</p>';
     if (A.decreeOn() && !A.decreeCovered()) h += '<div class="card warn">قواعد قرار 151/2026 مطبقة على هذه المرحلة، والقرار يخص الحلقة الابتدائية. راجع الإدارة التعليمية، أو أوقف تطبيق القواعد من الإعدادات.</div>';
     if (!A.decreeOn()) h += '<div class="card warn">قواعد قرار 151/2026 غير مطبقة على هذه المرحلة: النتيجة تُحسب بحد النجاح لكل مادة فقط، بدون شرط 30% من امتحان الفصل الثاني وبدون دور ثانٍ.</div>';
     h += '<p class="note"><b>قواعد قرار 151/2026:</b> النجاح في المادة يحتاج 30% على الأقل من درجة امتحان نهاية الفصل الثاني مقابل نهايته العظمى (18 من 60 بالافتراضي)، ودرجة المادة النهائية = (مجموع الفصل الأول + مجموع الفصل الثاني) ÷ 2. المادة دون المستوى لها دور ثانٍ، ولو بقي الطالب دون المستوى يعيد السنة. من قلّ حضوره عن الحد الأدنى لا يُنقل للصف الأعلى قبل أداء المهام والبرنامج العلاجي تحت إشراف المدرسة.</p></div>';
@@ -1084,7 +1084,7 @@
     h += A.lstBar("results", { filters: stuFilters(g, list) });
     h += '<div class="lcount">' + A.d(order.length) + " من " + A.d(list.length) + " طالب. الترتيب الافتراضي هنا بالترتيب الدراسي (المرتبة)؛ زرار ١ و٢ يعيدوا الترتيب بالنوع أو أبجديًا.</div>";
     order.forEach(function (x) {
-      var note = x.c.fails.length ? ((term === "t1" ? "دون المستوى في: " : "دور ثاني في: ") + x.c.fails.map(function (s) { return s.name; }).join("، ")) : (x.c.missing ? "درجات ناقصة" : (x.c.result === "ناجح" && x.c.pct >= 95 ? "متفوق" : ""));
+      var note = x.c.result === "غايب" ? "غايب في كل المواد" : x.c.fails.length ? ((term === "t1" ? "دون المستوى في: " : "دور ثاني في: ") + x.c.fails.map(function (s) { return s.name; }).join("، ")) : (x.c.missing ? "درجات ناقصة" : (x.c.result === "ناجح" && x.c.pct >= 95 ? "متفوق" : ""));
       var atx = x.c.att || A.att(x.s);
       if (atx.fail) note = (note ? note + " - " : "") + "نسبة الحضور أقل من " + A.d(atx.min) + "% (" + A.d(atx.pct) + "%)";
       h += "<tr><td>" + A.d(ranks[x.s.id] || "-") + "</td><td>" + esc(x.s.name) + "</td><td>" + A.d(x.s.seat) + "</td>" + (term === "r2" ? "" : "<td>" + A.d(x.c.total) + " / " + A.d(x.c.max) + "</td><td>" + A.d(x.c.pct) + "%</td><td>" + esc(x.c.grade) + (A.gradeAct(x.c.pct) ? '<small class="gact">' + esc(A.gradeAct(x.c.pct)) + "</small>" : "") + "</td>") + '<td class="attc' + (atx.fail ? " bad" : (atx.recorded ? "" : " na")) + '">' + (!atx.recorded ? "—" : A.d(atx.pct) + "%") + '</td><td class="' + resClass(x.c.result) + '">' + esc(x.c.result) + "</td><td>" + esc(note) + "</td></tr>";
