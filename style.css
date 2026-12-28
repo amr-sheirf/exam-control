@@ -140,29 +140,45 @@ dialog h2,dialog h3{margin-top:0}
 .pf-sub2{text-align:center;font-weight:800;font-size:11pt;margin:3mm 0 0;color:#5B2416}
 .pf-note{font-size:7.5pt;line-height:1.5;color:#333;margin-top:2.5mm;text-align:justify}
 .pf-line{font-size:9pt;margin-top:2.5mm}
-/* ===== كشوف اللجان: نسختان في صفحة واحدة ===== */
-.preview .pg.duo{height:296.5mm;padding:6mm 7mm}
-.pg.duo .duo-copy{flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column}
-.pg.duo .duo-copy + .duo-copy{border-top:1px dashed #8a8a8a;margin-top:2mm;padding-top:2mm}
-.pg.duo .pf-h{border-bottom-width:1px;padding-bottom:1.2mm}
-.pg.duo .pf-hr{font-size:7pt;line-height:1.35}
-.pg.duo .pf-school{font-size:10pt;margin-top:.3mm}
-.pg.duo .pf-hl{font-size:7pt;line-height:1.35}
-.pg.duo .pf-year{font-size:9.5pt}
-.pg.duo .pf-logo{width:13mm;height:13mm}
-.pg.duo .pf-hc{width:15mm}
-.pg.duo .pf-band{margin-top:1.5mm;padding:1mm 2.5mm}
-.pg.duo .pf-band .b-t{font-size:10.5pt}
-.pg.duo .pf-sub2{margin:1.6mm 0 0;font-size:10pt}
-.pg.duo .pf-cont{font-weight:400;font-size:8pt;color:#666}
-.pg.duo .pf-tbl.big{font-size:9pt;margin-top:1.8mm}
-.pg.duo .pf-tbl.big th,.pg.duo .pf-tbl.big td{padding:1.3mm 1.2mm}
-.pg.duo .pf-tbl.big thead th{font-size:8pt}
-.pg.duo .pf-line{font-size:8pt;margin-top:1.6mm}
-.pg.duo .pf-f{padding-top:1.5mm}
-.pg.duo .pf-sigs{font-size:8pt;gap:4mm}
-.pg.duo .pf-who{font-size:7pt;min-height:2.5mm}
-.pg.duo .pf-ln{margin:1mm 4mm 0}
+/* ===== كشوف اللجان: نسختان جنب بعض في صفحة A4 طول (عمودين متطابقين وخط قص في النص) ===== */
+.preview .pg.duo{height:296.5mm;padding:6mm 5mm}
+.pg.duo{flex-direction:row;align-items:stretch}
+.pg.duo .duo-copy{flex:1 1 50%;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.pg.duo .duo-copy:first-child{padding-left:2.5mm}
+.pg.duo .duo-copy + .duo-copy{border-right:1px dashed #8a8a8a;padding-right:2.5mm}
+.pg.duo .pf-h{border-bottom-width:1px;padding-bottom:1mm;gap:2mm}
+.pg.duo .pf-hr{font-size:6.4pt;line-height:1.3}
+.pg.duo .pf-school{font-size:9pt;margin-top:.2mm}
+.pg.duo .pf-hl{font-size:6.4pt;line-height:1.3}
+.pg.duo .pf-year{font-size:8.5pt}
+.pg.duo .pf-logo{width:12mm;height:12mm}
+.pg.duo .pf-hc{width:13mm}
+.pg.duo .pf-band{margin-top:1.2mm;padding:.8mm 2mm;gap:1.5mm}
+.pg.duo .pf-band .b-t{font-size:9pt}
+.pg.duo .pf-band .b-l,.pg.duo .pf-band .b-r{font-size:5.6pt}
+.pg.duo .pf-sub2{margin:.9mm 0 0;font-size:8.6pt}
+.pg.duo .pf-cont{font-weight:400;font-size:6.6pt;color:#666}
+.pg.duo .pf-tbl.big{font-size:9pt;margin-top:1.5mm}
+.pg.duo .pf-tbl.big th,.pg.duo .pf-tbl.big td{padding:2.1mm .6mm}
+.pg.duo .pf-tbl.big thead th{font-size:7.6pt}
+.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:6mm}
+.pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:13mm}
+.pg.duo .pf-tbl.big th:nth-child(4),.pg.duo .pf-tbl.big td:nth-child(4){width:16mm}
+.pg.duo .pf-tbl.big th:nth-child(5),.pg.duo .pf-tbl.big td:nth-child(5){width:14mm}
+.pg.duo .pf-line{font-size:6.6pt;margin-top:1mm}
+.pg.duo .pf-f{padding-top:1mm}
+.pg.duo .pf-sigs{font-size:7pt;gap:1.5mm}
+.pg.duo .pf-who{font-size:6.2pt;min-height:2.5mm}
+.pg.duo .pf-ln{margin:.8mm 1mm 0}
+/* تصغير إضافي لو اللجنة أطول من اللي يدخل في العمود */
+.pg.duo .duo-copy.s1 .pf-tbl.big{font-size:8.4pt}
+.pg.duo .duo-copy.s1 .pf-tbl.big th,.pg.duo .duo-copy.s1 .pf-tbl.big td{padding:1.4mm .5mm}
+.pg.duo .duo-copy.s2 .pf-tbl.big{font-size:7.6pt}
+.pg.duo .duo-copy.s2 .pf-tbl.big th,.pg.duo .duo-copy.s2 .pf-tbl.big td{padding:.9mm .45mm}
+.pg.duo .duo-copy.s3 .pf-tbl.big{font-size:7pt}
+.pg.duo .duo-copy.s3 .pf-tbl.big th,.pg.duo .duo-copy.s3 .pf-tbl.big td{padding:.6mm .4mm}
+.pg.duo .duo-copy.s4 .pf-tbl.big{font-size:6.4pt}
+.pg.duo .duo-copy.s4 .pf-tbl.big th,.pg.duo .duo-copy.s4 .pf-tbl.big td{padding:.45mm .35mm}
 label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt;margin-top:3mm}
 .pf-tbl th,.pf-tbl td{border:1px solid #6b6b6b;padding:1.6mm 1.4mm;text-align:center;vertical-align:middle;white-space:normal;position:static}

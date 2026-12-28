@@ -216,6 +216,24 @@
     return pages;
   }
 
+  // هل الكشف كله يدخل في نص صفحة (نسخة واحدة)؟ بيرجع مستوى تصغير الخط 0..3، أو -1 لو مش داخل
+  function duoFit(rowsHtml, ctx) {
+    var host = probeHost();
+    var pg = document.createElement("section");
+    pg.className = "pg duo";
+    pg.style.cssText = "height:296.5mm;overflow:hidden";
+    host.appendChild(pg);
+    var lv = -1;
+    for (var i = 0; i <= 4; i++) {
+      pg.innerHTML = '<div class="duo-copy s' + i + '" style="height:280mm;flex:none;width:50%;overflow:hidden">' + ctx.head + ctx.sub2 +
+        '<table class="pf-tbl big duo"><thead>' + ctx.thead + "</thead><tbody>" + rowsHtml + "</tbody></table>" + ctx.after + ctx.foot + "</div>";
+      var cp = pg.firstElementChild;
+      if (cp.scrollHeight <= cp.clientHeight + 1) { lv = i; break; }
+    }
+    document.body.removeChild(host);
+    return lv;
+  }
+
   // ---------------------------------------------------------------- شيت الكنترول
   // جدول واحد شامل كل المواد، أعمدة ضيقة، ورقة A4 أفقية واحدة
   B.control = function (g) {
@@ -394,17 +412,25 @@
       var after = '<div class="pf-line">إجمالي طلاب اللجنة: ' + A.d(by[no].length) + " &nbsp;&nbsp; الحاضرون: ........ &nbsp;&nbsp; الغائبون: ........</div>";
       var rh = by[no].map(function (s, i) { return "<tr><td class='c-m'>" + A.d(i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td><td></td><td></td></tr>"; });
       if (duo) {
-        // كل نسخة تتقسم على ارتفاع نص صفحة، وبعدين كل نسختين تتجمعوا في صفحة واحدة
-        var parts = splitByHeight(rh, { cls: "duo", half: 1, head: head + sub2, foot: pfootSlim(), thead: thead, tblCls: "pf-tbl big duo", after: after });
-        // كل جزء من الكشف بيتطبع مرتين في نفس الصفحة (نسختين متطابقتين)، والصفحة الجاية بتكمل الباقي
-        parts.forEach(function (ix, pi) {
-          var cont = pi > 0 ? ' <small class="pf-cont">(تابع)</small>' : "";
-          var copy = '<div class="duo-copy">' + head +
-            '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + cont + "</div>" +
-            '<table class="pf-tbl big duo"><thead>' + thead + "</thead><tbody>" + ix.map(function (j) { return rh[j]; }).join("") + "</tbody></table>" +
-            after + pfootSlim() + "</div>";
-          bodies.push(copy + copy);
-        });
+        var sub2 = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
+        // اللجنة كلها في صفحة واحدة: نسختين متطابقتين فوق بعض، والخط بيصغر لحد ما الكشف يدخل
+        var lv = duoFit(rh.join(""), { head: head, sub2: sub2, thead: thead, after: after, foot: pfootSlim() });
+        if (lv >= 0) {
+          var full = '<div class="duo-copy s' + lv + '">' + head + sub2 +
+            '<table class="pf-tbl big duo"><thead>' + thead + "</thead><tbody>" + rh.join("") + "</tbody></table>" + after + pfootSlim() + "</div>";
+          bodies.push(full + full);
+        } else {
+          // أطول من نص صفحة بأصغر خط: بنقسمها على صفحات وبيتكتب (تابع)
+          var parts = splitByHeight(rh, { cls: "duo", half: 1, head: head + sub2, foot: pfootSlim(), thead: thead, tblCls: "pf-tbl big duo", after: after });
+          parts.forEach(function (ix, pi) {
+            var cont = pi > 0 ? ' <small class="pf-cont">(تابع)</small>' : "";
+            var copy = '<div class="duo-copy s4">' + head +
+              '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + cont + "</div>" +
+              '<table class="pf-tbl big duo"><thead>' + thead + "</thead><tbody>" + ix.map(function (j) { return rh[j]; }).join("") + "</tbody></table>" +
+              after + pfootSlim() + "</div>";
+            bodies.push(copy + copy);
+          });
+        }
       } else {
         var before = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
         splitByHeight(rh, { head: head, foot: foot, thead: thead, tblCls: "pf-tbl big", before: before, after: after }).forEach(function (ix) {
