@@ -221,11 +221,11 @@
     var host = probeHost();
     var pg = document.createElement("section");
     pg.className = "pg duo";
-    pg.style.cssText = "height:296.5mm;overflow:hidden";
+    pg.style.cssText = "height:278mm;overflow:hidden";
     host.appendChild(pg);
     var lv = -1;
     for (var i = 0; i <= 4; i++) {
-      pg.innerHTML = '<div class="duo-copy s' + i + '" style="height:276mm;flex:none;width:50%;box-sizing:border-box;padding:0 2.5mm;overflow:hidden">' + ctx.head + ctx.sub2 +
+      pg.innerHTML = '<div class="duo-copy s' + i + '" style="height:262mm;flex:none;width:50%;box-sizing:border-box;padding:0 2.5mm;overflow:hidden">' + ctx.head + ctx.sub2 +
         '<table class="pf-tbl big duo"><thead>' + ctx.thead + "</thead><tbody>" + rowsHtml + "</tbody></table>" + ctx.after + ctx.foot + "</div>";
       var cp = pg.firstElementChild;
       if (cp.scrollHeight <= cp.clientHeight + 1) { lv = i; break; }

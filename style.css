@@ -158,31 +158,31 @@ dialog h2,dialog h3{margin-top:0}
 .pg.duo .pf-band .b-l,.pg.duo .pf-band .b-r{font-size:5.6pt}
 .pg.duo .pf-sub2{margin:.9mm 0 0;font-size:8.6pt}
 .pg.duo .pf-cont{font-weight:400;font-size:6.6pt;color:#666}
-.pg.duo .pf-tbl.big{font-size:9pt;margin-top:1.5mm}
-.pg.duo .pf-tbl.big th,.pg.duo .pf-tbl.big td{padding:2.1mm .6mm}
-.pg.duo .pf-tbl.big thead th{font-size:7.6pt}
-.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:11mm}
-.pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:13mm}
-.pg.duo .pf-tbl.big th:nth-child(4),.pg.duo .pf-tbl.big td:nth-child(4){width:19mm}
+.pg.duo .pf-tbl.big{font-size:10.4pt;margin-top:1.5mm}
+.pg.duo .pf-tbl.big th,.pg.duo .pf-tbl.big td{padding:1.6mm .6mm}
+.pg.duo .pf-tbl.big thead th{font-size:8.4pt}
+.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:8mm}
+.pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:10mm}
+.pg.duo .pf-tbl.big th:nth-child(4),.pg.duo .pf-tbl.big td:nth-child(4){width:14mm}
 .pg.duo .pf-line{font-size:6.6pt;margin-top:1mm}
 .pg.duo .pf-f{padding-top:1mm}
 .pf-gline{text-align:center;font-weight:800;font-size:9pt;color:#5B2416;margin-top:1.5mm}
 .pf-stats{text-align:center;font-size:8pt;color:#333;margin-top:.8mm}
-.pg.duo .pf-gline{font-size:7.6pt;margin-top:.9mm}
-.pg.duo .pf-stats{font-size:6.8pt;margin-top:.4mm}
-.pg.duo .pf-sigs{font-size:7pt;gap:1mm}
+.pg.duo .pf-gline{font-size:8.2pt;margin-top:.9mm}
+.pg.duo .pf-stats{font-size:7.2pt;margin-top:.4mm}
+.pg.duo .pf-sigs{font-size:7.4pt;gap:1mm}
 .pg.duo .pf-sigs>div{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
 .pg.duo .pf-sigs b{font-size:6.4pt;line-height:1.25}
-.pg.duo .pf-who{font-size:6.2pt;min-height:2.5mm}
+.pg.duo .pf-who{font-size:6.6pt;min-height:2.5mm}
 .pg.duo .pf-ln{margin:.8mm 1mm 0}
 /* تصغير إضافي لو اللجنة أطول من اللي يدخل في العمود */
-.pg.duo .duo-copy.s1 .pf-tbl.big{font-size:8.4pt}
-.pg.duo .duo-copy.s1 .pf-tbl.big th,.pg.duo .duo-copy.s1 .pf-tbl.big td{padding:1.4mm .5mm}
-.pg.duo .duo-copy.s2 .pf-tbl.big{font-size:7.6pt}
-.pg.duo .duo-copy.s2 .pf-tbl.big th,.pg.duo .duo-copy.s2 .pf-tbl.big td{padding:.9mm .45mm}
-.pg.duo .duo-copy.s3 .pf-tbl.big{font-size:7pt}
+.pg.duo .duo-copy.s1 .pf-tbl.big{font-size:9.6pt}
+.pg.duo .duo-copy.s1 .pf-tbl.big th,.pg.duo .duo-copy.s1 .pf-tbl.big td{padding:1.15mm .5mm}
+.pg.duo .duo-copy.s2 .pf-tbl.big{font-size:8.6pt}
+.pg.duo .duo-copy.s2 .pf-tbl.big th,.pg.duo .duo-copy.s2 .pf-tbl.big td{padding:.8mm .45mm}
+.pg.duo .duo-copy.s3 .pf-tbl.big{font-size:7.8pt}
 .pg.duo .duo-copy.s3 .pf-tbl.big th,.pg.duo .duo-copy.s3 .pf-tbl.big td{padding:.6mm .4mm}
-.pg.duo .duo-copy.s4 .pf-tbl.big{font-size:6.4pt}
+.pg.duo .duo-copy.s4 .pf-tbl.big{font-size:7pt}
 .pg.duo .duo-copy.s4 .pf-tbl.big th,.pg.duo .duo-copy.s4 .pf-tbl.big td{padding:.45mm .35mm}
 label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt;margin-top:3mm}
@@ -246,8 +246,11 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
   #app,dialog,.toast{display:none!important}
   #printArea{display:block}
   body{background:#fff}
-  .pg{width:209.5mm;height:296.5mm;page-break-after:always;break-after:page;padding:10mm 8mm;margin:0;box-shadow:none;overflow:hidden}
-  .pg.land{width:296.5mm;height:209.5mm;padding:8mm 7mm}
+  /* ارتفاع الشيت في الطباعة بيتبع المحتوى، والحد الأدنى أقل من مساحة الورق المطبوعة في أي طابعة،
+     عشان الشيت ما يطولش عن الورقة فيطلع صفحة فاضية بعد كل صفحة. الفوتر بينزل لتحت بالـ min-height. */
+  .pg{width:209.5mm;height:auto;min-height:270mm;page-break-after:always;break-after:page;break-inside:avoid;padding:8mm 7mm;margin:0;box-shadow:none;overflow:hidden}
+  .pg.land{width:296.5mm;min-height:180mm;padding:6mm 6mm}
+  .pg.duo .duo-copy{height:auto!important}
   .pg:last-child{page-break-after:auto}
   .pf-band,.pf-tbl thead th,.cf-tab .cf-sec,.cf-top .cf-h,.cf-tot,.pf-tbl.ctl .c-sub.out{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
