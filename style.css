@@ -161,11 +161,15 @@ dialog h2,dialog h3{margin-top:0}
 .pg.duo .pf-tbl.big{font-size:9pt;margin-top:1.5mm}
 .pg.duo .pf-tbl.big th,.pg.duo .pf-tbl.big td{padding:2.1mm .6mm}
 .pg.duo .pf-tbl.big thead th{font-size:7.6pt}
-.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:13mm}
-.pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:15mm}
+.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:11mm}
+.pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:13mm}
+.pg.duo .pf-tbl.big th:nth-child(4),.pg.duo .pf-tbl.big td:nth-child(4){width:19mm}
 .pg.duo .pf-line{font-size:6.6pt;margin-top:1mm}
 .pg.duo .pf-f{padding-top:1mm}
-.pg.duo .pf-gline{font-size:6.8pt;font-weight:700;text-align:center;margin-bottom:.6mm;color:#333}
+.pf-gline{text-align:center;font-weight:800;font-size:9pt;color:#5B2416;margin-top:1.5mm}
+.pf-stats{text-align:center;font-size:8pt;color:#333;margin-top:.8mm}
+.pg.duo .pf-gline{font-size:7.6pt;margin-top:.9mm}
+.pg.duo .pf-stats{font-size:6.8pt;margin-top:.4mm}
 .pg.duo .pf-sigs{font-size:7pt;gap:1mm}
 .pg.duo .pf-sigs>div{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
 .pg.duo .pf-sigs b{font-size:6.4pt;line-height:1.25}
