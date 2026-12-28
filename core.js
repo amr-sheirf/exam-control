@@ -158,6 +158,26 @@ var App = window.App = {};
       // عمود «الدمغ» بقى «الدمج»: القيمة القديمة تتنقل زي ما هي
       if (s.damgh != null) { if (s.merge == null || s.merge === "") s.merge = s.damgh; delete s.damgh; }
     });
+    // اللجان بقت مربوطة بالصف: بنحدد صف كل لجنة من طلابها (ولو الرقم مستخدم في أكتر من صف، نسخة لكل صف)
+    if (!d.settings.comsFix) {
+      var byNo = {};
+      (d.students || []).forEach(function (s) {
+        if (!s.committee || !s.gradeId) return;
+        (byNo[s.committee] = byNo[s.committee] || {})[s.gradeId] = 1;
+      });
+      var coms = [];
+      (d.committees || []).forEach(function (c) {
+        if (c.gradeId) { coms.push(c); return; }
+        var gs = Object.keys(byNo[c.no] || {});
+        if (!gs.length) { c.gradeId = d.ui.grade || (d.grades[0] ? d.grades[0].id : ""); coms.push(c); return; }
+        gs.forEach(function (gid, i) {
+          if (i === 0) { c.gradeId = gid; coms.push(c); }
+          else coms.push({ id: App.uid(), gradeId: gid, no: c.no, cnt: c.cnt, place: c.place });
+        });
+      });
+      d.committees = coms;
+      d.settings.comsFix = 1;
+    }
     var nn = App.normalizeMax(d); if (nn) d._norm = nn;
     App.resolveDecree(d);
     App.normSubjects(d);

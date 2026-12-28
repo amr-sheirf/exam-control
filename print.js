@@ -81,9 +81,9 @@
   }
   // صفحة واحدة من مستند: رأس + شريط + متن + تذييل
   // تذييل مختصر لنسخة نصف الصفحة: التوقيعات فقط (رقم الصفحة مالوش معنى مع نسختين)
-  function pfootSlim() {
+  function pfootSlim(extra) {
     var s = db.settings;
-    return '<footer class="pf-f"><div class="pf-sigs">' +
+    return '<footer class="pf-f">' + (extra ? '<div class="pf-gline">' + extra + "</div>" : "") + '<div class="pf-sigs">' +
       sig("مسئول البيانات والمعلومات", s.dataOfficer) +
       sig("رئيس الكنترول", s.controlHead) +
       sig("مدير المدرسة", s.principal) +
@@ -225,7 +225,7 @@
     host.appendChild(pg);
     var lv = -1;
     for (var i = 0; i <= 4; i++) {
-      pg.innerHTML = '<div class="duo-copy s' + i + '" style="height:280mm;flex:none;width:50%;overflow:hidden">' + ctx.head + ctx.sub2 +
+      pg.innerHTML = '<div class="duo-copy s' + i + '" style="height:276mm;flex:none;width:50%;box-sizing:border-box;padding:0 2.5mm;overflow:hidden">' + ctx.head + ctx.sub2 +
         '<table class="pf-tbl big duo"><thead>' + ctx.thead + "</thead><tbody>" + rowsHtml + "</tbody></table>" + ctx.after + ctx.foot + "</div>";
       var cp = pg.firstElementChild;
       if (cp.scrollHeight <= cp.clientHeight + 1) { lv = i; break; }
@@ -398,46 +398,56 @@
   // ---------------------------------------------------------------- كشوف اللجان
   // state.pduo = "1": نسختان من الكشف في صفحة واحدة (فوق بعض بخط قص)، كل نسخة كاملة برأسها وتوقيعاتها
   B.committees = function (g) {
-    var list = A.studentsOf(g.id).filter(function (s) { return s.committee && (!state.pcom || String(s.committee) === state.pcom); });
-    if (!list.length) return "<p>لا يوجد طلاب موزعون على لجان.</p>";
-    var by = {};
-    list.forEach(function (s) { (by[s.committee] = by[s.committee] || []).push(s); });
-    var thead = '<tr><th class="c-m">م</th><th>الاسم</th><th class="c-st">رقم الجلوس</th><th>توقيع الطالب</th><th>ملاحظات</th></tr>';
-    var head = phead("كشف حضور اللجان", "", termTitle(g)), foot = pfoot(1, 1, "");
+    // اللجنة = القاعة: الكشف بيطلع بكل طلابها من كل الصفوف، وكل 2 طلاب على ديسك
+    var gorder = {}; db.grades.forEach(function (x, i) { gorder[x.id] = i; });
+    var nums = {};
+    db.committees.forEach(function (c) { if ((!c.gradeId || c.gradeId === g.id) && c.no !== "" && c.no != null) nums[String(c.no)] = 1; });
+    A.studentsOf(g.id).forEach(function (s) { if (s.committee) nums[String(s.committee)] = 1; });
+    if (state.pcom) Object.keys(nums).forEach(function (k) { if (k !== String(state.pcom)) delete nums[k]; });
+    var keys = Object.keys(nums);
+    if (!keys.length) return "<p>لا يوجد طلاب موزعون على لجان.</p>";
     var duo = state.pduo !== "0";
     var bodies = [];
-    Object.keys(by).sort(function (a, b) { return a - b; }).forEach(function (no) {
-      var c = db.committees.filter(function (x) { return String(x.no) === no; })[0];
-      var sub2 = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
-      var after = '<div class="pf-line">إجمالي طلاب اللجنة: ' + A.d(by[no].length) + " &nbsp;&nbsp; الحاضرون: ........ &nbsp;&nbsp; الغائبون: ........</div>";
-      var rh = by[no].map(function (s, i) { return "<tr><td class='c-m'>" + A.d(i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td><td></td><td></td></tr>"; });
+    keys.sort(function (a, b) { return a - b; }).forEach(function (no) {
+      // كشف الصف الحالي في اللجنة: الأعمدة مسلسل، الاسم، رقم الجلوس — والصف مكتوب في رأس الكشف
+      var list = A.studentsOf(g.id).filter(function (s) { return String(s.committee) === no; });
+      if (!list.length) return;
+      var thead = '<tr><th class="c-sr">مسلسل</th><th>الاسم</th><th class="c-st">رقم الجلوس</th></tr>';
+      var rh = list.map(function (s, i) {
+        return "<tr><td class='c-sr'>" + A.d(i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td></tr>";
+      });
+      var rec = db.committees.filter(function (x) { return String(x.no) === no && x.gradeId === g.id; })[0] ||
+        db.committees.filter(function (x) { return String(x.no) === no; })[0];
+      var place = rec && rec.place ? " - " + esc(rec.place) : "";
+      var head = phead("كشف حضور اللجان", "", termName());
+      var gline = "الصف الدراسي: " + esc(g.name);
+      var after = '<div class="pf-line">إجمالي طلاب اللجنة: ' + A.d(list.length) + " &nbsp;&nbsp; الحاضرون: ........ &nbsp;&nbsp; الغائبون: ........</div>";
       if (duo) {
-        var sub2 = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
-        // اللجنة كلها في صفحة واحدة: نسختين متطابقتين فوق بعض، والخط بيصغر لحد ما الكشف يدخل
-        var lv = duoFit(rh.join(""), { head: head, sub2: sub2, thead: thead, after: after, foot: pfootSlim() });
+        var sub2 = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + place + "</div>";
+        var lv = duoFit(rh.join(""), { head: head, sub2: sub2, thead: thead, after: after, foot: pfootSlim(gline) });
         if (lv >= 0) {
           var full = '<div class="duo-copy s' + lv + '">' + head + sub2 +
-            '<table class="pf-tbl big duo"><thead>' + thead + "</thead><tbody>" + rh.join("") + "</tbody></table>" + after + pfootSlim() + "</div>";
+            '<table class="pf-tbl big duo"><thead>' + thead + "</thead><tbody>" + rh.join("") + "</tbody></table>" + after + pfootSlim(gline) + "</div>";
           bodies.push(full + full);
         } else {
-          // أطول من نص صفحة بأصغر خط: بنقسمها على صفحات وبيتكتب (تابع)
-          var parts = splitByHeight(rh, { cls: "duo", half: 1, head: head + sub2, foot: pfootSlim(), thead: thead, tblCls: "pf-tbl big duo", after: after });
+          var parts = splitByHeight(rh, { cls: "duo", half: 1, head: head + sub2, foot: pfootSlim(gline), thead: thead, tblCls: "pf-tbl big duo", after: after });
           parts.forEach(function (ix, pi) {
             var cont = pi > 0 ? ' <small class="pf-cont">(تابع)</small>' : "";
             var copy = '<div class="duo-copy s4">' + head +
-              '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + cont + "</div>" +
+              '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + place + cont + "</div>" +
               '<table class="pf-tbl big duo"><thead>' + thead + "</thead><tbody>" + ix.map(function (j) { return rh[j]; }).join("") + "</tbody></table>" +
-              after + pfootSlim() + "</div>";
+              after + pfootSlim(gline) + "</div>";
             bodies.push(copy + copy);
           });
         }
       } else {
-        var before = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
-        splitByHeight(rh, { head: head, foot: foot, thead: thead, tblCls: "pf-tbl big", before: before, after: after }).forEach(function (ix) {
+        var before = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + place + "</div>";
+        splitByHeight(rh, { head: head, foot: pfoot(1, 1, ""), thead: thead, tblCls: "pf-tbl big", before: before, after: after }).forEach(function (ix) {
           bodies.push(before + '<table class="pf-tbl big"><thead>' + thead + "</thead><tbody>" + ix.map(function (i) { return rh[i]; }).join("") + "</tbody></table>" + after);
         });
       }
     });
+    if (!bodies.length) return "<p>لا يوجد طلاب موزعون على لجان.</p>";
     return doc({ title: "كشف حضور اللجان", left: "", right: termTitle(g), pages: bodies, cls: duo ? "duo" : "", bare: duo });
   };
   // ---------------------------------------------------------------- أغلفة
@@ -548,7 +558,7 @@
     var h = '<h2 class="ptitle">المطبوعات والتقارير - ' + esc(g.name) + " - " + A.TERMS[db.ui.term] + '</h2><div class="docs">' + DOCS.map(function (d) {
       return '<button data-act="pdoc" data-d="' + d[0] + '" class="' + (state.pdoc === d[0] ? "on" : "") + '">' + d[1] + "</button>";
     }).join("") + "</div>";
-    h += '<div class="bar"><label>مادة<select id="psub">' + A.opt(subs.map(function (s) { return { v: s.id, l: s.name }; }), state.psub, "الكل / الأولى") + '</select></label><label>لجنة<select id="pcom">' + A.opt(db.committees.map(function (c) { return { v: String(c.no), l: "لجنة " + c.no }; }), state.pcom, "كل اللجان") + '</select></label><label>طالب<select id="pstu">' + A.opt(A.studentsOf(g.id).map(function (s) { return { v: s.id, l: s.name }; }), state.pstu, "كل الطلاب") + '</select></label><label>عدد المتفوقين<input id="ptop" value="' + esc(state.ptop) + '" style="width:70px"></label>' + (state.pdoc === "committees" ? '<label class="chk"><input type="checkbox" id="pduo"' + (state.pduo !== "0" ? " checked" : "") + '> نسختان في الصفحة</label>' : "") + '<button class="primary" data-act="doPrint">طباعة</button></div>';
+    h += '<div class="bar"><label>مادة<select id="psub">' + A.opt(subs.map(function (s) { return { v: s.id, l: s.name }; }), state.psub, "الكل / الأولى") + '</select></label><label>لجنة<select id="pcom">' + A.opt(db.committees.map(function (c) { return String(c.no); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).sort(function (a, b) { return a - b; }).map(function (v) { return { v: v, l: "لجنة " + v }; }), state.pcom, "كل اللجان") + '</select></label><label>طالب<select id="pstu">' + A.opt(A.studentsOf(g.id).map(function (s) { return { v: s.id, l: s.name }; }), state.pstu, "كل الطلاب") + '</select></label><label>عدد المتفوقين<input id="ptop" value="' + esc(state.ptop) + '" style="width:70px"></label>' + (state.pdoc === "committees" ? '<label class="chk"><input type="checkbox" id="pduo"' + (state.pduo !== "0" ? " checked" : "") + '> نسختان في الصفحة</label>' : "") + '<button class="primary" data-act="doPrint">طباعة</button></div>';
     h += '<div id="pv" class="preview">' + (state.pdoc ? "" : '<p class="empty">اختر المطبوع من الأزرار بالأعلى لمعاينته.</p>') + "</div>";
     return h;
   };

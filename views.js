@@ -1016,16 +1016,17 @@
     h += '<p class="note">الترتيب المعتمد للطلاب: البنون أولًا ثم البنات (حسب الرقم القومي أو النوع)، وداخل كل مجموعة بالترتيب الأبجدي. الأرقام تُسلسل بهذا الترتيب من أول رقم تكتبه حتى آخر طالب في الصف (' + list.length + ' طالب).</p>';
     h += '<div class="card"><h3>1) أرقام الجلوس</h3><div class="row"><label>رقم جلوس أول طالب<input id="seatStart" inputmode="numeric" value="' + esc(g.seatStart || "") + '" placeholder="مثال: 1"></label><button class="primary" data-act="genSeats">ترقيم الجلوس بالتسلسل</button><button data-act="clrSeats">مسح أرقام الجلوس</button></div></div>';
     h += '<div class="card"><h3>2) الأرقام السرية</h3><div class="row"><label>الرقم السري لأول طالب<input id="secStart" inputmode="numeric" value="' + esc(g.secretStart || "") + '" placeholder="مثال: 50"></label><button class="primary" data-act="genSecrets">ترقيم سري بالتسلسل</button><button data-act="clrSecrets">مسح الأرقام السرية</button></div></div>';
-    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><p class="muted">اكتب رقم اللجنة وعدد الطلاب، والنظام بيوزّع عليك الطلاب اللي لسه من غير لجنة بنفس ترتيب الكشوف (البنون أولًا ثم البنات، وأبجديًا داخل كل مجموعة): لجنة 1 بعدد 20 تاخد أول 20 طالب، ولجنة 2 تاخد اللي بعدهم، وهكذا. الطالب اللي انت حددت لجنته بنفسك مش بيتغيّر، والعدد اللي كتبته بيفضل زي ما هو. المقر اختياري.</p>';
+    h += '<div class="card"><h3>3) اللجان</h3><div class="toolbar"><button data-act="addCom">+ إضافة لجنة يدويًا</button><button data-act="clrCom">إلغاء توزيع هذا الصف</button></div><p class="muted">اكتب رقم اللجنة وعدد الطلاب، والنظام بيوزّع عليك الطلاب اللي لسه من غير لجنة في هذا الصف بنفس ترتيب الكشوف (البنون أولًا ثم البنات، وأبجديًا داخل كل مجموعة): لجنة 1 بعدد 20 تاخد أول 20 طالب، ولجنة 2 تاخد اللي بعدهم، وهكذا. الطالب اللي انت حددت لجنته بنفسك مش بيتغيّر، والعدد اللي كتبته بيفضل زي ما هو. المقر اختياري.</p><p class="muted">رقم اللجنة بيخص الصف: تقدر تستخدم نفس الرقم (لجنة 1) في صف تاني — اللجنة هي القاعة، وطلاب الصفين بيقعدوا فيها مع بعض (2 طلاب على كل ديسك)، وكشف اللجنة في المطبوعات بيطلع بكل طلابها من كل الصفوف.</p>';
+    var myComs = db.committees.filter(function (c) { return !c.gradeId || c.gradeId === g.id; });
     h += A.lstBar("committees", { filters: [] });
-    h += '<div class="lcount">' + A.d(db.committees.length) + " لجنة</div>";
+    h += '<div class="lcount">' + A.d(myComs.length) + " لجنة</div>";
     h += '<div class="wrap"><table><thead><tr><th>رقم اللجنة</th><th>المقر</th><th>عدد الطلاب (المكتوب)</th><th>عدد طلاب هذا الصف</th><th>إجمالي الطلاب</th><th>إجراءات</th></tr></thead><tbody>';
-    A.lstApply("committees", db.committees, { name: function (c) { return (c.place || "") + " " + (c.no || ""); }, type: function (c) { return 0; } }).forEach(function (c) {
+    A.lstApply("committees", myComs, { name: function (c) { return (c.place || "") + " " + (c.no || ""); }, type: function (c) { return 0; } }).forEach(function (c) {
       var mine = list.filter(function (s) { return String(s.committee) === String(c.no); }).length;
       var tot = db.students.filter(function (s) { return String(s.committee) === String(c.no); }).length;
       h += "<tr><td>" + esc(c.no) + "</td><td>" + (c.place ? esc(c.place) : '<span class="muted">—</span>') + "</td><td>" + (c.cnt == null || c.cnt === "" ? '<span class="muted">—</span>' : A.d(c.cnt)) + "</td><td>" + A.d(mine) + "</td><td>" + A.d(tot) + '</td><td><button class="mini" data-act="editCom" data-id="' + c.id + '">تعديل</button><button class="mini del" data-act="delCom" data-id="' + c.id + '">حذف</button></td></tr>';
     });
-    h += "</tbody></table></div>" + (db.committees.length ? "" : '<p class="empty">لا توجد لجان بعد.</p>') + "</div>";
+    h += "</tbody></table></div>" + (myComs.length ? "" : '<p class="empty">لا توجد لجان لهذا الصف بعد.</p>') + "</div>";
     return h;
   };
   function seqNumbers(field, inputId, label, gKey) {
@@ -1050,7 +1051,8 @@
     return function (o) {
       if (!/^\d+$/.test(o.no)) return "رقم اللجنة رقم صحيح";
       if (o.cnt != null && o.cnt !== "" && !/^\d+$/.test(o.cnt)) return "عدد الطلاب لازم يكون رقم صحيح";
-      if (db.committees.some(function (c) { return c !== cur && String(c.no) === o.no; })) return "رقم اللجنة مستخدم";
+      var gid = (cur && cur.gradeId) || (A.curGrade() ? A.curGrade().id : "");
+      if (db.committees.some(function (c) { return c !== cur && (!c.gradeId || c.gradeId === gid) && String(c.no) === o.no; })) return "رقم اللجنة مستخدم في هذا الصف";
       return "";
     };
   }
@@ -1075,24 +1077,25 @@
     A.toast("لجنة " + c.no + ": مفيش طلاب من غير لجنة في الصف");
   }
   H.addCom = function () {
-    var g = A.curGrade(), next = db.committees.reduce(function (m, c) { return Math.max(m, +c.no); }, 0) + 1;
+    var g = A.curGrade();
+    var next = db.committees.filter(function (c) { return !c.gradeId || c.gradeId === g.id; }).reduce(function (m, c) { return Math.max(m, +c.no || 0); }, 0) + 1;
     A.openForm("إضافة لجنة", comFields(), { no: next }, function (o) {
-      var c = { id: A.uid(), no: o.no, cnt: o.cnt === "" || o.cnt == null ? null : +o.cnt, place: o.place };
-      db.committees.push(c); db.committees.sort(function (a, b) { return a.no - b.no; });
+      var c = { id: A.uid(), gradeId: g.id, no: o.no, cnt: o.cnt === "" || o.cnt == null ? null : +o.cnt, place: o.place };
+      db.committees.push(c); db.committees.sort(function (a, b) { return (+a.no || 0) - (+b.no || 0); });
       var r = assignCom(g, c);
       A.save(); render(); comToast(c, r);
     }, comValidate(null));
   };
   H.editCom = function (el) {
     var c = db.committees.filter(function (x) { return x.id === el.dataset.id; })[0];
-    var g = A.curGrade(), oldNo = String(c.no);
+    var g = A.grade(c.gradeId) || A.curGrade(), oldNo = String(c.no);
     A.openForm("تعديل لجنة", comFields(), c, function (o) {
       var newNo = String(o.no);
       c.no = o.no; c.cnt = o.cnt === "" || o.cnt == null ? null : +o.cnt; c.place = o.place;
       // إعادة الترقيم بتنقل طلاب اللجنة معاها للرقم الجديد، ومبتجيبش طلاب جداد من غير لجنة
       var moved = 0;
-      if (newNo !== oldNo) db.students.forEach(function (s) { if (String(s.committee) === oldNo) { s.committee = newNo; moved++; } });
-      db.committees.sort(function (a, b) { return a.no - b.no; });
+      if (newNo !== oldNo) A.studentsOf(g.id).forEach(function (s) { if (String(s.committee) === oldNo) { s.committee = newNo; moved++; } });
+      db.committees.sort(function (a, b) { return (+a.no || 0) - (+b.no || 0); });
       var r = assignCom(g, c);
       A.save(); render();
       if (moved) {
@@ -1103,8 +1106,9 @@
   };
   H.delCom = function (el) {
     var c = db.committees.filter(function (x) { return x.id === el.dataset.id; })[0];
-    if (!A.confirm("حذف اللجنة " + c.no + "؟ الطلاب الموزعون عليها سيصبحون بدون لجنة.")) return;
-    db.students.forEach(function (s) { if (String(s.committee) === String(c.no)) s.committee = ""; });
+    var cg = A.grade(c.gradeId) || A.curGrade();
+    if (!A.confirm("حذف اللجنة " + c.no + " من " + cg.name + "؟ طلاب هذا الصف الموزعون عليها سيصبحون بدون لجنة (طلاب الصفوف التانية مش هيتأثروا).")) return;
+    A.studentsOf(cg.id).forEach(function (s) { if (String(s.committee) === String(c.no)) s.committee = ""; });
     db.committees = db.committees.filter(function (x) { return x !== c; }); A.save(); render();
   };
   H.clrCom = function () { if (!A.confirm("إلغاء توزيع هذا الصف على اللجان؟")) return; A.studentsOf(A.curGrade().id).forEach(function (s) { s.committee = ""; }); A.save(); render(); };

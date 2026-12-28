@@ -161,13 +161,14 @@ dialog h2,dialog h3{margin-top:0}
 .pg.duo .pf-tbl.big{font-size:9pt;margin-top:1.5mm}
 .pg.duo .pf-tbl.big th,.pg.duo .pf-tbl.big td{padding:2.1mm .6mm}
 .pg.duo .pf-tbl.big thead th{font-size:7.6pt}
-.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:6mm}
-.pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:13mm}
-.pg.duo .pf-tbl.big th:nth-child(4),.pg.duo .pf-tbl.big td:nth-child(4){width:16mm}
-.pg.duo .pf-tbl.big th:nth-child(5),.pg.duo .pf-tbl.big td:nth-child(5){width:14mm}
+.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:13mm}
+.pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:15mm}
 .pg.duo .pf-line{font-size:6.6pt;margin-top:1mm}
 .pg.duo .pf-f{padding-top:1mm}
-.pg.duo .pf-sigs{font-size:7pt;gap:1.5mm}
+.pg.duo .pf-gline{font-size:6.8pt;font-weight:700;text-align:center;margin-bottom:.6mm;color:#333}
+.pg.duo .pf-sigs{font-size:7pt;gap:1mm}
+.pg.duo .pf-sigs>div{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+.pg.duo .pf-sigs b{font-size:6.4pt;line-height:1.25}
 .pg.duo .pf-who{font-size:6.2pt;min-height:2.5mm}
 .pg.duo .pf-ln{margin:.8mm 1mm 0}
 /* تصغير إضافي لو اللجنة أطول من اللي يدخل في العمود */
