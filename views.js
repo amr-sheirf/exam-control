@@ -163,7 +163,8 @@
       '<label class="full">تذييل التقارير والشهادات<input data-set="footer" value="' + esc(s.footer) + '" placeholder="اختياري: يظهر أسفل المطبوعات"></label></div>' +
       '<div class="logoRow"><div>' + (s.logo ? '<img class="logo-prev" src="' + s.logo + '" alt="">' : '<span class="muted">لا يوجد شعار</span>') + '</div><div><button id="btnLogo">اختيار شعار المدرسة</button> ' +
       (s.logo ? '<button data-act="rmLogo">حذف الشعار</button>' : "") + '<input type="file" id="fileLogo" accept="image/*" hidden></div></div></div>' +
-      '<p class="note">عند اختيار المرحلة ينشئ النظام الصفوف والمواد بدرجات مبدئية. عدّلها من صفحة "الصفوف والمواد" حسب قرارات الوزارة والإدارة.</p>';
+      '<p class="note">عند اختيار المرحلة ينشئ النظام الصفوف والمواد بدرجات مبدئية. عدّلها من صفحة "الصفوف والمواد" حسب قرارات الوزارة والإدارة.</p>' +
+      '<div class="card"><h3>استيراد كل الصفوف مرة واحدة</h3><p class="muted">ملف إكسل واحد فيه بيانات المدرسة والإدارة وأسماء المدير ورئيس الكنترول، وورقة لكل صف بطلابه وأرقام جلوسهم. كل صف يتسجل لوحده بأرقام جلوسه. مش هيتكتب أي حاجة قبل ما تشوف المراجعة وتوافق.</p><div class="toolbar"><button data-act="tplAll">تحميل نموذج كل الصفوف (xlsx)</button><button class="primary" data-act="impAll">استيراد ملف كل الصفوف</button></div></div>';
   };
   V.school_after = function () {
     $("#btnLogo").onclick = function () { $("#fileLogo").click(); };
@@ -388,7 +389,7 @@
       name: function (x) { return x.name; }, type: A.stuType,
       get: function (x, k) { if (k === "att") { var at = A.att(x); return at.fail ? "low" : (at.recorded ? "ok" : "none"); } return x[k]; }
     });
-    var h = '<h2 class="ptitle">بيانات الطلاب - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addStu">+ إضافة طالب</button><button data-act="impStu">استيراد من ملف Excel (xlsx)</button><button data-act="expStu">تصدير Excel</button><button data-act="pdfStu">تصدير PDF</button><button data-act="tplStu">تحميل نموذج الاستيراد (xlsx)</button></div>';
+    var h = '<h2 class="ptitle">بيانات الطلاب - ' + esc(g.name) + '</h2><div class="toolbar"><button class="primary" data-act="addStu">+ إضافة طالب</button><button data-act="impStu">استيراد من ملف Excel (xlsx)</button><button data-act="impAll">استيراد كل الصفوف</button><button data-act="tplAll">نموذج كل الصفوف</button><button data-act="expStu">تصدير Excel</button><button data-act="pdfStu">تصدير PDF</button><button data-act="tplStu">تحميل نموذج الاستيراد (xlsx)</button></div>';
     var f = stuFilters(g, all);
     f.push({ k: "att", label: "الحضور", opts: [{ v: "low", l: "أقل من الحد الأدنى" }, { v: "ok", l: "مستوفٍ" }, { v: "none", l: "غير مسجل" }], cls: "teal" });
     h += A.lstBar("students", { filters: f });
@@ -609,6 +610,289 @@
           });
         });
       }
+      r.readAsArrayBuffer(f);
+    };
+  };
+
+  // ============================================================
+  //  استيراد كل الصفوف مرة واحدة: ورقة «بيانات المدرسة» + ورقة لكل صف
+  //  كل صف بيتستورد لوحده (كل طالب بياخد صفه)، وأرقام الجلوس بتفضل جوه صفها
+  // ============================================================
+  var bulkSnap = null;
+  var SCHOOL_FIELDS = [
+    ["directorate", "مديرية التربية والتعليم", ["مديرية التربية والتعليم", "المديرية"]],
+    ["admin", "الإدارة التعليمية", ["الإدارة التعليمية", "الإدارة"]],
+    ["school", "اسم المدرسة", ["اسم المدرسة", "المدرسة"]],
+    ["eduType", "نوع التعليم", ["نوع التعليم"]],
+    ["stage", "المرحلة الدراسية", ["المرحلة الدراسية", "المرحلة"]],
+    ["year", "العام الدراسي", ["العام الدراسي", "العام"]],
+    ["principal", "مدير المدرسة", ["مدير المدرسة", "المدير"]],
+    ["controlHead", "رئيس الكنترول", ["رئيس الكنترول"]],
+    ["dataOfficer", "مسئول البيانات والمعلومات", ["مسئول البيانات والمعلومات", "مسئول البيانات"]],
+    ["footer", "تذييل التقارير والشهادات", ["تذييل التقارير والشهادات", "التذييل"]],
+    ["days1", "أيام الدراسة - الفصل الأول", ["أيام الدراسة - الفصل الأول", "أيام الدراسة الفصل الأول"]],
+    ["days2", "أيام الدراسة - الفصل الثاني", ["أيام الدراسة - الفصل الثاني", "أيام الدراسة الفصل الثاني"]]
+  ];
+  function bkNorm(s) {
+    return A.ar2en(A.normHdr(s).replace(/[-–—:：.()،\/]/g, ""));
+  }
+  function bkStage(v) {
+    var n = bkNorm(v); if (!n) return "";
+    if (A.STAGES[v]) return v;
+    return Object.keys(A.STAGES).filter(function (k) { return bkNorm(A.STAGES[k].name) === n; })[0] || "";
+  }
+  function bkOrd(t) {
+    var m = t.match(/[0-9]+/); if (m) return m[0];
+    var w = ["الاول", "الثاني", "الثالث", "الرابع", "الخامس", "السادس"];
+    var s = t.replace(/الصف|المستوي|المرحله|kg/g, "");
+    for (var i = 0; i < w.length; i++) if (s.indexOf(w[i]) >= 0) return String(i + 1);
+    return "";
+  }
+  // اسم ورقة الملف -> اسم الصف في التطبيق
+  function bkGradeName(sheet, names) {
+    var n = bkNorm(sheet); if (!n) return null;
+    var cand = names.map(function (x) { return { name: x, n: bkNorm(x) }; });
+    var hit = cand.filter(function (c) { return c.n === n; })[0];
+    if (hit) return hit.name;
+    hit = cand.filter(function (c) { return c.n.indexOf(n) === 0 || n.indexOf(c.n) === 0; })[0];
+    if (hit) return hit.name;
+    var o = bkOrd(n);
+    if (o) {
+      var same = cand.filter(function (c) { return bkOrd(c.n) === o; });
+      if (same.length === 1) return same[0].name;
+    }
+    return null;
+  }
+  function bkHdr(rows) {
+    var NH = A.normHdr("اسم التلميذ"), NA = A.normHdr("الاسم"), NB = A.normHdr("اسم الطالب");
+    for (var ri = 0; ri < Math.min(rows.length, 12); ri++) {
+      var rr = (rows[ri] || []).map(A.normHdr);
+      if (rr.indexOf(NH) >= 0 || rr.indexOf(NA) >= 0 || rr.indexOf(NB) >= 0) return ri;
+    }
+    return -1;
+  }
+  function bkCols(head) {
+    var idx = {};
+    A.SCHEMA.students.forEach(function (c) {
+      if (c.sys) return;
+      var j = head.indexOf(A.normHdr(A.colHead(c)));
+      if (j < 0 && c.k === "secret") j = head.indexOf(A.normHdr("الرقم السري"));
+      if (j < 0 && c.k === "name") { j = head.indexOf(A.normHdr("الاسم")); if (j < 0) j = head.indexOf(A.normHdr("اسم الطالب")); }
+      if (j < 0 && c.k === "code") j = head.indexOf(A.normHdr("كود الطالب"));
+      if (j < 0 && c.k === "commPlace") j = head.indexOf(A.normHdr("اللجنة"));
+      if (j >= 0) idx[c.k] = j;
+    });
+    return idx;
+  }
+  // قراءة ورقة بيانات المدرسة: العمود الأول بيان والثاني قيمة
+  function bkReadSchool(rows, plan) {
+    rows.forEach(function (r) {
+      if (!r) return;
+      var lab = bkNorm(r[0]); if (!lab) return;
+      var val = r[1] == null ? "" : String(r[1]).trim();
+      SCHOOL_FIELDS.forEach(function (F) {
+        if (plan.school[F[0]] != null) return;
+        if (!F[2].some(function (a) { return bkNorm(a) === lab; })) return;
+        plan.school[F[0]] = val;
+      });
+    });
+    var st = plan.school.stage;
+    if (st) {
+      var k = bkStage(st);
+      if (k) { plan.stage = k; delete plan.school.stage; }
+      else plan.warns.push("المرحلة «" + st + "» غير معروفة، مش هتتغير من الملف");
+    }
+    var et = plan.school.eduType;
+    if (et && A.EDU_TYPES.indexOf(et) < 0) { plan.warns.push("نوع التعليم «" + et + "» غير معروف، مش هيتغير"); delete plan.school.eduType; }
+    ["days1", "days2"].forEach(function (k) {
+      if (plan.school[k] == null || plan.school[k] === "") { delete plan.school[k]; return; }
+      var n = A.num(plan.school[k]);
+      if (typeof n !== "number" || n < 0) { plan.warns.push("أيام الدراسة «" + plan.school[k] + "» مش رقم صحيح، اتخطّت"); delete plan.school[k]; return; }
+      plan.school[k] = n;
+    });
+  }
+  // خطة الاستيراد كاملة: بيانات المدرسة + طلاب كل صف (من غير أي كتابة)
+  function bkPlan(wb) {
+    var plan = { school: {}, stage: "", sheets: [], skipped: [], errs: [], warns: [] };
+    var schoolName = wb.SheetNames.filter(function (nm) {
+      var b = bkNorm(nm);
+      return /بياناتالمدرسه|^المدرسه$|الاداره/.test(b) && !/^الصف|^المستوي/.test(b);
+    })[0];
+    if (schoolName) bkReadSchool(XLSX.utils.sheet_to_json(wb.Sheets[schoolName], { header: 1, raw: true, defval: "" }), plan);
+    var stageKey = db.settings.stage || plan.stage;
+    var names = stageKey ? (db.settings.stage ? db.grades.map(function (g) { return g.name; }) : (A.STAGES[stageKey] ? A.STAGES[stageKey].grades : [])) : db.grades.map(function (g) { return g.name; });
+    var nids = {}, codes = {};
+    db.students.forEach(function (s) { if (s.nid) nids[s.nid] = 1; if (s.code) codes[s.code] = 1; });
+    wb.SheetNames.forEach(function (nm) {
+      if (nm === schoolName) return;
+      if (/تعليمات/.test(bkNorm(nm))) return;
+      var rows = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: "" });
+      var hdr = bkHdr(rows);
+      if (hdr < 0) {
+        if (!names.length) return;
+        plan.skipped.push("ورقة «" + nm + "» فيها مفيش سطر عناوين فيه عمود «اسم التلميذ» — اتخطّت");
+        return;
+      }
+      var gname = bkGradeName(nm, names);
+      if (!gname) {
+        plan.skipped.push("ورقة «" + nm + "» مش مطابقة لأي صف" + (names.length ? " من صفوف التطبيق (" + names.join(" - ") + ")" : "، ومفيش صفوف متجهزة في التطبيق") + " — اتخطّت");
+        return;
+      }
+      var idx = bkCols((rows[hdr] || []).map(A.normHdr));
+      if (idx.name == null) { plan.skipped.push("ورقة «" + nm + "» فيها مفيش عمود اسم التلميذ — اتخطّت"); return; }
+      var sh = { sheet: nm, grade: gname, students: [] };
+      rows.slice(hdr + 1).forEach(function (c, k) {
+        var ln = hdr + 2 + k, where = nm + " سطر " + ln + ": ";
+        var o = {};
+        KEYS.forEach(function (kk) { o[kk] = idx[kk] == null ? "" : String(c[idx[kk]] == null ? "" : c[idx[kk]]).trim(); });
+        if (!o.name && !o.nid && !o.code) return;
+        KEYS.forEach(function (kk) { if (o[kk] !== "") o[kk] = A.ar2en(o[kk]); });
+        if (!o.name) { plan.errs.push(where + "اسم التلميذ فارغ"); return; }
+        if (o.nid && !A.nidInfo(o.nid)) { plan.errs.push(where + A.NID_MSG + " (المكتوب: " + o.nid + ")"); return; }
+        if (o.code && codes[o.code]) { plan.errs.push(where + "الكود " + o.code + " مستخدم قبل كده"); return; }
+        if (o.nid && nids[o.nid]) { plan.errs.push(where + "الرقم القومي " + o.nid + " مسجل لطالب تاني"); return; }
+        var inf = A.nidInfo(o.nid);
+        if (o.gender !== "أنثى" && o.gender !== "ذكر") o.gender = inf ? inf.gender : "ذكر";
+        o.religion = /مسيح/.test(o.religion) ? "مسيحي" : "مسلم";
+        if (A.STATUSES.indexOf(o.status) < 0) { if (o.status) plan.warns.push(where + "حالة القيد «" + o.status + "» غير معروفة، اتسجلت مستجد"); o.status = "مستجد"; }
+        if (o.merge) {
+          var mv = A.normHdr(o.merge);
+          if (mv === A.normHdr("نعم") || /^(yes|y|true|1|✓|✔)$/i.test(o.merge)) o.merge = "نعم";
+          else if (mv === A.normHdr("لا") || /^(no|n|false|0|x|✗)$/i.test(o.merge)) o.merge = "";
+          else { plan.warns.push(where + "قيمة الدمج «" + o.merge + "» غير معروفة، اتسجلت نعم"); o.merge = "نعم"; }
+        }
+        o.id = A.uid();
+        if (inf) o.birth = inf.birth;
+        if (o.code) codes[o.code] = 1;
+        if (o.nid) nids[o.nid] = 1;
+        sh.students.push(o);
+      });
+      plan.sheets.push(sh);
+    });
+    return plan;
+  }
+
+  function bkSchoolTable(plan) {
+    var keys = Object.keys(plan.school);
+    if (!keys.length) return "";
+    var h = '<div class="card"><h3>بيانات المدرسة والإدارة</h3><div class="wrap"><table><thead><tr><th>البيان</th><th>القيمة في الملف</th><th>القيمة الحالية</th></tr></thead><tbody>';
+    SCHOOL_FIELDS.forEach(function (F) {
+      if (plan.school[F[0]] == null) return;
+      var cur = db.settings[F[0]] == null ? "" : String(db.settings[F[0]]);
+      var nv = String(plan.school[F[0]]);
+      h += "<tr><td>" + esc(F[1]) + "</td><td>" + esc(nv || "—") + "</td><td>" + (cur === nv ? '<span class="muted">زي ما هو</span>' : esc(cur || "—")) + "</td></tr>";
+    });
+    return h + "</tbody></table></div></div>";
+  }
+  function bkReport(plan) {
+    var h = "";
+    if (plan.stage && plan.stage !== db.settings.stage) h += '<p class="muted"><b>المرحلة:</b> ' + esc(A.STAGES[plan.stage].name) + " — هتتجهز صفوفها وموادها الأول، وبعدها الطلاب يتوزعوا على صفوفهم.</p>";
+    if (db.settings.stage && plan.school.stage && plan.school.stage !== db.settings.stage) h += "";
+    h += bkSchoolTable(plan);
+    var tot = plan.sheets.reduce(function (a, x) { return a + x.students.length; }, 0);
+    if (plan.sheets.length) {
+      h += '<div class="card"><h3>طلاب كل صف</h3><div class="wrap"><table><thead><tr><th>ورقة الملف</th><th>الصف في التطبيق</th><th>طلاب هيتضافوا</th></tr></thead><tbody>' +
+        plan.sheets.map(function (x) { return "<tr><td>" + esc(x.sheet) + "</td><td>" + esc(x.grade) + "</td><td>" + A.d(x.students.length) + "</td></tr>"; }).join("") +
+        '</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td>' + A.d(tot) + "</td></tr></tfoot></table></div>" +
+        '<p class="muted">كل صف بيتسجل لوحده بأرقام جلوسه، ومفيش خلط بين الصفوف.</p></div>';
+    }
+    if (plan.skipped.length) h += '<div class="warnbox"><b>أوراق اتخطّت:</b><ul>' + plan.skipped.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
+    if (plan.errs.length) h += '<div class="warnbox"><b>سطور مرفوضة (' + A.d(plan.errs.length) + '):</b><ul class="errs">' + plan.errs.slice(0, 25).map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
+    if (plan.warns.length) h += '<div class="warnbox"><b>تنبيهات (' + A.d(plan.warns.length) + '):</b><ul class="warns">' + plan.warns.slice(0, 10).map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
+    return h;
+  }
+  function bkApply(plan) {
+    bulkSnap = JSON.stringify(A.db);
+    var s = A.db.settings, fields = 0, added = 0, per = [];
+    if (plan.stage && !s.stage) { A.seedStage(plan.stage, true); fields++; }
+    Object.keys(plan.school).forEach(function (k) {
+      if (plan.school[k] == null || plan.school[k] === "") return;
+      if (k === "stage") return;
+      s[k] = plan.school[k]; fields++;
+    });
+    plan.sheets.forEach(function (sh) {
+      var g = A.db.grades.filter(function (x) { return x.name === sh.grade; })[0];
+      if (!g) return;
+      sh.students.forEach(function (o) { o.gradeId = g.id; A.db.students.push(o); added++; });
+      per.push({ grade: sh.grade, n: sh.students.length });
+    });
+    A.save();
+    return { added: added, per: per, fields: fields };
+  }
+  H.bulkUndo = function () {
+    if (!bulkSnap) { A.toast("مفيش استيراد نرجع عنه"); return; }
+    var d = JSON.parse(bulkSnap);
+    Object.keys(A.db).forEach(function (k) { delete A.db[k]; });
+    Object.keys(d).forEach(function (k) { A.db[k] = d[k]; });
+    bulkSnap = null;
+    A.save(); A.toast("تم التراجع عن الاستيراد"); render();
+  };
+  H.tplAll = function () {
+    var s = db.settings;
+    var rows = [[{ v: "بيانات المدرسة والإدارة", s: "title" }], [{ v: "البيان", s: "h" }, { v: "القيمة", s: "h" }]];
+    SCHOOL_FIELDS.forEach(function (F) {
+      var v = F[0] === "stage" ? (A.STAGES[s.stage] ? A.STAGES[s.stage].name : "") : (s[F[0]] == null ? "" : String(s[F[0]]));
+      rows.push([{ v: F[1], s: "tx" }, { v: v, s: "t" }]);
+    });
+    var sheets = [{ name: "بيانات المدرسة", cols: [58, 45], rows: rows, h: { 0: 26, 1: 22 }, merges: ["A1:B1"], freeze: 2, header: "بيانات المدرسة" }];
+    db.grades.forEach(function (g) {
+      var sh = A.stuSheet([], "بيانات الطلاب - " + g.name + " - العام " + (s.year || ""));
+      sh.name = g.name;
+      sheets.push(sh);
+    });
+    var L = ["تعليمات نموذج كل الصفوف",
+      "الملف ده بيستورد كل حاجة مرة واحدة: بيانات المدرسة والإدارة، أسماء المدير ورئيس الكنترول، وطلاب كل صف بأرقام جلوسهم.",
+      "ورقة «بيانات المدرسة»: العمود الأول اسم البيان والثاني القيمة. املا اللي انت عايزه، وأي خانة تسيبها فاضية مش هتغيّر حاجة في التطبيق.",
+      "«المرحلة الدراسية» لو كتبتها والتطبيق لسه مفيهوش مرحلة، النظام بيجهز صفوفها وموادها الأول وبعدين يستورد الطلاب.",
+      "كل صف دراسي في ورقة لوحده، واسم الورقة لازم يكون اسم الصف زي ما هو في التطبيق: " + (db.grades.length ? db.grades.map(function (g) { return g.name; }).join(" - ") : "لسه مفيش صفوف متجهزة — اكتب المرحلة في ورقة بيانات المدرسة"),
+      "كل ورقة صف بتستورد لوحدها: طلابها وأرقام جلوسهم بيقعدوا في صفهم، ومفيش خلط بين الصفوف.",
+      "في ورقة كل صف: سطر 1 عنوان، سطر 2 عناوين الأعمدة، والبيانات من سطر 3. نفس أعمدة صفحة بيانات الطلاب في التطبيق.",
+      "أعمدة «رقم/اللجنة» و«الرقم السري/نصف العام» و«الرقم السري/آخر العام» عناوينهم على سطرين داخل الخلية، وده طبيعي.",
+      "عمود «م» ترقيم فقط ويُهمل عند الاستيراد، وأي عمود زائد يُهمل.",
+      "اسم التلميذ إجباري. الرقم القومي 14 رقم بتاريخ ميلاد صحيح، والكود والرقم القومي ما يتكرروش — السطر الغلط يترفض ويظهر في تقرير الاستيراد برقمه.",
+      "ورقة «تعليمات» دي مش بتتستورد."];
+    var hs = { 0: 24 };
+    L.forEach(function (t, i) { if (i) hs[i] = t.length > 90 ? 30 : 18; });
+    sheets.push({ name: "تعليمات", cols: [115], rows: L.map(function (t, i) { return [{ v: t, s: i ? "note" : "lab" }]; }), h: hs, header: "تعليمات الاستيراد" });
+    A.xlsxDownload("all-grades-template.xlsx", { sheets: sheets });
+  };
+  H.impAll = function () {
+    var dlg = A.modal('<h3>استيراد كل الصفوف من ملف Excel</h3>' +
+      '<p>ملف واحد بصيغة <b>xlsx</b>: ورقة «بيانات المدرسة» فيها بيانات المدرسة والإدارة وأسماء المدير ورئيس الكنترول، وورقة لكل صف فيها طلابه وأرقام جلوسهم. كل صف بيتقرأ لوحده ومش بيتخلط مع غيره.</p>' +
+      '<p class="muted">نزّل «نموذج كل الصفوف» واملاه، أو استخدم نفس أوراق الصفوف اللي عندك بشرط إن اسم الورقة يطابق اسم الصف. مش هيتكتب أي حاجة قبل ما تشوف المراجعة وتوافق.</p>' +
+      '<div class="toolbar"><button type="button" data-act="tplAll">تحميل نموذج كل الصفوف (xlsx)</button></div>' +
+      '<input type="file" id="impAllFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><div id="impAllRes" class="muted"></div>');
+    $("#impAllFile", dlg).onchange = function (e) {
+      var f = e.target.files[0]; if (!f) return;
+      var out = $("#impAllRes", dlg);
+      if (!window.XLSX) { out.textContent = "مكتبة Excel لم تُحمَّل."; return; }
+      if (!/\.xlsx$/i.test(f.name)) { out.textContent = "الملف لازم يكون بصيغة xlsx."; return; }
+      out.textContent = "جاري القراءة...";
+      var r = new FileReader();
+      r.onload = function () {
+        var wb, plan;
+        try {
+          wb = XLSX.read(new Uint8Array(r.result), { type: "array" });
+          plan = bkPlan(wb);
+        } catch (err) { out.textContent = "تعذر قراءة الملف. تأكد أنه ملف xlsx سليم."; return; }
+        var tot = plan.sheets.reduce(function (a, x) { return a + x.students.length; }, 0);
+        out.className = "";
+        out.innerHTML = bkReport(plan) +
+          (tot ? '<div class="actions"><button type="button" class="primary" id="bkDo">تنفيذ الاستيراد (' + A.d(tot) + ' طالب)</button></div>' : '<p class="warnbox">مفيش طلاب صالحين للاستيراد في الملف.</p>');
+        var btn = $("#bkDo", dlg);
+        if (btn) btn.onclick = function () {
+          var res = bkApply(plan);
+          out.innerHTML = '<p><b>تم الاستيراد: ' + A.d(res.added) + " طالب في " + A.d(res.per.length) + " صف" + (res.fields ? "، وتحديث " + A.d(res.fields) + " حقل من بيانات المدرسة" : "") + ".</b></p>" +
+            '<div class="wrap"><table><thead><tr><th>الصف</th><th>طلاب اتضافوا</th></tr></thead><tbody>' +
+            res.per.map(function (x) { return "<tr><td>" + esc(x.grade) + "</td><td>" + A.d(x.n) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+            (plan.errs.length ? '<p class="muted">' + A.d(plan.errs.length) + " سطر مرفوض زي ما ظهر في المراجعة.</p>" : "") +
+            '<div class="actions"><button type="button" id="bkUndo">تراجع عن الاستيراد</button><button type="button" class="primary" id="bkClose2">تمام</button></div>' +
+            '<p class="muted">التراجع متاح طول ما الشاشة مفتوحة. بعد كده تقدر ترجع من النسخة الاحتياطية.</p>';
+          $("#bkUndo", dlg).onclick = function () { H.bulkUndo(); dlg.close(); };
+          $("#bkClose2", dlg).onclick = function () { dlg.close(); };
+          render();
+        };
+      };
       r.readAsArrayBuffer(f);
     };
   };
@@ -1266,7 +1550,7 @@
   };
   // ---------- help
   V.help = function () {
-    return '<h2 class="ptitle">التعليمات</h2><div class="card"><ol class="steps plain"><li><b>بيانات المدرسة:</b> اكتب اسم المدرسة والإدارة، اختر المرحلة، وارفع الشعار.</li><li><b>الصفوف والمواد:</b> راجع المواد ودرجاتها (تقييمات وتحريري) لكل صف وعدّلها.</li><li><b>بيانات الطلاب:</b> أضف الطلاب أو استوردهم من ملف Excel بصيغة xlsx (حمّل النموذج الجاهز). الطلاب يُرتَّبون بنين ثم بنات وأبجديًا، والرقم القومي يملأ النوع وتاريخ الميلاد.</li><li><b>الجلوس واللجان:</b> اكتب رقم أول طالب للجلوس وللرقم السري، وتُرقَّم الأرقام بالتسلسل حتى آخر طالب. اللجان يدوية: اكتب رقم اللجنة لكل طالب وأضف اللجان بأرقامها ومقراتها.</li><li><b>رصد الدرجات:</b> اختر الصف والفصل الدراسي من الشريط العلوي، ثم التقييمات أو التحريري، واكتب الدرجات. Enter ينتقل للطالب التالي. في نفس الشاشة تكتب أيام غياب كل طالب في الفصلين.</li><li><b>الحضور:</b> اضبط أيام الدراسة للفصلين والحد الأدنى للحضور من الإعدادات. الطالب الذي يقل حضوره عن الحد الأدنى لا يُعدّ ناجحًا ويظهر ذلك منفصلًا عن الرسوب في الدرجات.</li><li><b>فحص الأخطاء:</b> راجع التكرار والنواقص قبل الطباعة.</li><li><b>النتيجة والإحصاء:</b> الترتيب والنجاح والرسوب والدور الثاني والمجموع السنوي.</li><li><b>المطبوعات:</b> شيت الكنترول، شهادات الدرجات، شهادات التقدير، بطاقات الجلوس، كشوف اللجان، أغلفة الأوراق، إخطارات أولياء الأمور.</li><li><b>النسخ الاحتياطي:</b> احفظ ملف نسخة بعد كل جلسة.</li></ol></div><div class="card warn"><b>تنبيه:</b> البيانات تُخزّن في هذا المتصفح فقط (كلمة المرور اختيارية من الإعدادات). أي شخص يفتح هذا الجهاز يرى الطلاب وأرقامهم القومية. لا تستخدم النظام على جهاز مشترك، وراجع مع إدارة المدرسة قواعد حفظ بيانات الطلاب.</div>';
+    return '<h2 class="ptitle">التعليمات</h2><div class="card"><ol class="steps plain"><li><b>بيانات المدرسة:</b> اكتب اسم المدرسة والإدارة، اختر المرحلة، وارفع الشعار.</li><li><b>الصفوف والمواد:</b> راجع المواد ودرجاتها (تقييمات وتحريري) لكل صف وعدّلها.</li><li><b>استيراد كل الصفوف:</b> من صفحة بيانات المدرسة أو بيانات الطلاب، حمّل «نموذج كل الصفوف» واملاه: ورقة بيانات المدرسة (الإدارة، المدير، رئيس الكنترول) وورقة لكل صف بطلابه وأرقام جلوسه. كل صف يتسجل لوحده، والاستيراد يعرض مراجعة قبل أي كتابة وفيه زر تراجع.</li><li><b>بيانات الطلاب:</b> أضف الطلاب أو استوردهم من ملف Excel بصيغة xlsx (حمّل النموذج الجاهز). الطلاب يُرتَّبون بنين ثم بنات وأبجديًا، والرقم القومي يملأ النوع وتاريخ الميلاد.</li><li><b>الجلوس واللجان:</b> اكتب رقم أول طالب للجلوس وللرقم السري، وتُرقَّم الأرقام بالتسلسل حتى آخر طالب. اللجان يدوية: اكتب رقم اللجنة لكل طالب وأضف اللجان بأرقامها ومقراتها.</li><li><b>رصد الدرجات:</b> اختر الصف والفصل الدراسي من الشريط العلوي، ثم التقييمات أو التحريري، واكتب الدرجات. Enter ينتقل للطالب التالي. في نفس الشاشة تكتب أيام غياب كل طالب في الفصلين.</li><li><b>الحضور:</b> اضبط أيام الدراسة للفصلين والحد الأدنى للحضور من الإعدادات. الطالب الذي يقل حضوره عن الحد الأدنى لا يُعدّ ناجحًا ويظهر ذلك منفصلًا عن الرسوب في الدرجات.</li><li><b>فحص الأخطاء:</b> راجع التكرار والنواقص قبل الطباعة.</li><li><b>النتيجة والإحصاء:</b> الترتيب والنجاح والرسوب والدور الثاني والمجموع السنوي.</li><li><b>المطبوعات:</b> شيت الكنترول، شهادات الدرجات، شهادات التقدير، بطاقات الجلوس، كشوف اللجان، أغلفة الأوراق، إخطارات أولياء الأمور.</li><li><b>النسخ الاحتياطي:</b> احفظ ملف نسخة بعد كل جلسة.</li></ol></div><div class="card warn"><b>تنبيه:</b> البيانات تُخزّن في هذا المتصفح فقط (كلمة المرور اختيارية من الإعدادات). أي شخص يفتح هذا الجهاز يرى الطلاب وأرقامهم القومية. لا تستخدم النظام على جهاز مشترك، وراجع مع إدارة المدرسة قواعد حفظ بيانات الطلاب.</div>';
   };
 
   // ---------- events

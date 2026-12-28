@@ -21,6 +21,7 @@
   state.psub = state.psub || "";
   state.pcom = state.pcom || "";
   state.pstu = state.pstu || "";
+  if (state.pduo == null) state.pduo = "1";  // كشوف اللجان: نسختين في الصفحة (افتراضي)
 
   // =====================================================================
   //  القالب المشترك لكل المطبوعات: نفس الرأس، نفس الشريط، نفس التذييل
@@ -79,6 +80,15 @@
       (s.footer ? "<span>" + esc(s.footer) + "</span>" : "") + "</div></footer>";
   }
   // صفحة واحدة من مستند: رأس + شريط + متن + تذييل
+  // تذييل مختصر لنسخة نصف الصفحة: التوقيعات فقط (رقم الصفحة مالوش معنى مع نسختين)
+  function pfootSlim() {
+    var s = db.settings;
+    return '<footer class="pf-f"><div class="pf-sigs">' +
+      sig("مسئول البيانات والمعلومات", s.dataOfficer) +
+      sig("رئيس الكنترول", s.controlHead) +
+      sig("مدير المدرسة", s.principal) +
+      "</div></footer>";
+  }
   function doc(o) {
     var pages = o.pages, n = pages.length;
     var cls = (o.cls || "") + (state.__land ? " land" : "");
@@ -126,6 +136,8 @@
     pg.className = "pg " + (ctx.land ? "land " : "") + (ctx.cls || "");
     pg.innerHTML = (ctx.head || "") + '<div class="pbody"></div>' + (ctx.foot || "");
     host.appendChild(pg);
+    // ctx.half: القياس على ارتفاع نصف صفحة (نسختين في صفحة واحدة)
+    if (ctx.half) pg.style.height = "141mm";
     var box = pg.querySelector(".pbody");
     var afterHtml = ctx.after || "", noteHtml = ctx.note || "";
     box.innerHTML = (ctx.before || "") +
@@ -366,6 +378,7 @@
   };
 
   // ---------------------------------------------------------------- كشوف اللجان
+  // state.pduo = "1": نسختان من الكشف في صفحة واحدة (فوق بعض بخط قص)، كل نسخة كاملة برأسها وتوقيعاتها
   B.committees = function (g) {
     var list = A.studentsOf(g.id).filter(function (s) { return s.committee && (!state.pcom || String(s.committee) === state.pcom); });
     if (!list.length) return "<p>لا يوجد طلاب موزعون على لجان.</p>";
@@ -373,17 +386,33 @@
     list.forEach(function (s) { (by[s.committee] = by[s.committee] || []).push(s); });
     var thead = '<tr><th class="c-m">م</th><th>الاسم</th><th class="c-st">رقم الجلوس</th><th>توقيع الطالب</th><th>ملاحظات</th></tr>';
     var head = phead("كشف حضور اللجان", "", termTitle(g)), foot = pfoot(1, 1, "");
+    var duo = state.pduo !== "0";
     var bodies = [];
     Object.keys(by).sort(function (a, b) { return a - b; }).forEach(function (no) {
       var c = db.committees.filter(function (x) { return String(x.no) === no; })[0];
-      var before = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
+      var sub2 = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
       var after = '<div class="pf-line">إجمالي طلاب اللجنة: ' + A.d(by[no].length) + " &nbsp;&nbsp; الحاضرون: ........ &nbsp;&nbsp; الغائبون: ........</div>";
       var rh = by[no].map(function (s, i) { return "<tr><td class='c-m'>" + A.d(i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td><td></td><td></td></tr>"; });
-      splitByHeight(rh, { head: head, foot: foot, thead: thead, tblCls: "pf-tbl big", before: before, after: after }).forEach(function (ix) {
-        bodies.push(before + '<table class="pf-tbl big"><thead>' + thead + "</thead><tbody>" + ix.map(function (i) { return rh[i]; }).join("") + "</tbody></table>" + after);
-      });
+      if (duo) {
+        // كل نسخة تتقسم على ارتفاع نص صفحة، وبعدين كل نسختين تتجمعوا في صفحة واحدة
+        var parts = splitByHeight(rh, { cls: "duo", half: 1, head: head + sub2, foot: pfootSlim(), thead: thead, tblCls: "pf-tbl big duo", after: after });
+        // كل جزء من الكشف بيتطبع مرتين في نفس الصفحة (نسختين متطابقتين)، والصفحة الجاية بتكمل الباقي
+        parts.forEach(function (ix, pi) {
+          var cont = pi > 0 ? ' <small class="pf-cont">(تابع)</small>' : "";
+          var copy = '<div class="duo-copy">' + head +
+            '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + cont + "</div>" +
+            '<table class="pf-tbl big duo"><thead>' + thead + "</thead><tbody>" + ix.map(function (j) { return rh[j]; }).join("") + "</tbody></table>" +
+            after + pfootSlim() + "</div>";
+          bodies.push(copy + copy);
+        });
+      } else {
+        var before = '<div class="pf-sub2">اللجنة رقم ' + A.d(no) + (c && c.place ? " - " + esc(c.place) : "") + "</div>";
+        splitByHeight(rh, { head: head, foot: foot, thead: thead, tblCls: "pf-tbl big", before: before, after: after }).forEach(function (ix) {
+          bodies.push(before + '<table class="pf-tbl big"><thead>' + thead + "</thead><tbody>" + ix.map(function (i) { return rh[i]; }).join("") + "</tbody></table>" + after);
+        });
+      }
     });
-    return doc({ title: "كشف حضور اللجان", left: "", right: termTitle(g), pages: bodies });
+    return doc({ title: "كشف حضور اللجان", left: "", right: termTitle(g), pages: bodies, cls: duo ? "duo" : "", bare: duo });
   };
   // ---------------------------------------------------------------- أغلفة
   function coverTable(rows) {
@@ -493,7 +522,7 @@
     var h = '<h2 class="ptitle">المطبوعات والتقارير - ' + esc(g.name) + " - " + A.TERMS[db.ui.term] + '</h2><div class="docs">' + DOCS.map(function (d) {
       return '<button data-act="pdoc" data-d="' + d[0] + '" class="' + (state.pdoc === d[0] ? "on" : "") + '">' + d[1] + "</button>";
     }).join("") + "</div>";
-    h += '<div class="bar"><label>مادة<select id="psub">' + A.opt(subs.map(function (s) { return { v: s.id, l: s.name }; }), state.psub, "الكل / الأولى") + '</select></label><label>لجنة<select id="pcom">' + A.opt(db.committees.map(function (c) { return { v: String(c.no), l: "لجنة " + c.no }; }), state.pcom, "كل اللجان") + '</select></label><label>طالب<select id="pstu">' + A.opt(A.studentsOf(g.id).map(function (s) { return { v: s.id, l: s.name }; }), state.pstu, "كل الطلاب") + '</select></label><label>عدد المتفوقين<input id="ptop" value="' + esc(state.ptop) + '" style="width:70px"></label><button class="primary" data-act="doPrint">طباعة</button></div>';
+    h += '<div class="bar"><label>مادة<select id="psub">' + A.opt(subs.map(function (s) { return { v: s.id, l: s.name }; }), state.psub, "الكل / الأولى") + '</select></label><label>لجنة<select id="pcom">' + A.opt(db.committees.map(function (c) { return { v: String(c.no), l: "لجنة " + c.no }; }), state.pcom, "كل اللجان") + '</select></label><label>طالب<select id="pstu">' + A.opt(A.studentsOf(g.id).map(function (s) { return { v: s.id, l: s.name }; }), state.pstu, "كل الطلاب") + '</select></label><label>عدد المتفوقين<input id="ptop" value="' + esc(state.ptop) + '" style="width:70px"></label>' + (state.pdoc === "committees" ? '<label class="chk"><input type="checkbox" id="pduo"' + (state.pduo !== "0" ? " checked" : "") + '> نسختان في الصفحة</label>' : "") + '<button class="primary" data-act="doPrint">طباعة</button></div>';
     h += '<div id="pv" class="preview">' + (state.pdoc ? "" : '<p class="empty">اختر المطبوع من الأزرار بالأعلى لمعاينته.</p>') + "</div>";
     return h;
   };
@@ -518,6 +547,7 @@
   };
   document.addEventListener("change", function (e) {
     var t = e.target, map = { psub: "psub", pcom: "pcom", pstu: "pstu", ptop: "ptop" };
+    if (t.id === "pduo") { state.pduo = t.checked ? "1" : "0"; if (state.pdoc) gen(); return; }
     if (map[t.id]) { state[map[t.id]] = t.value; if (state.pdoc) gen(); }
   });
 })();
