@@ -195,6 +195,13 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl.form td{text-align:right;height:11mm}
 
 /* ===== سجلات الكنترول: الاستمارات والأغلفة والمحاضر ===== */
+/* محاضر الكنترول: سطور نصية وعلامات توقيع */
+.reg-t{font-size:9.6pt;line-height:2.05;margin-top:1.4mm;text-align:justify}
+.reg-sig{display:flex;justify-content:space-around;gap:10mm;margin-top:8mm;text-align:center;font-size:9pt}
+.reg-sig b{display:block;font-weight:700}
+.reg-sig .pf-ln{display:block;margin-top:9mm}
+.dsec{margin:14px 0 6px;font-size:15px;color:#5B2416}
+
 /* غلاف لجنة (سجل 27): العام / لجنة رقم / ( رقم اللجنة ) / الأعداد / الصف / التوقيعات */
 .cov{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4.5mm;flex:1 1 auto;padding-top:4mm;text-align:center}
 .cov-year{background:#d9d9d9;color:#1b1b1b;font-weight:800;font-size:15pt;padding:2.6mm 12mm;min-width:130mm}
