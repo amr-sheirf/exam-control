@@ -670,6 +670,7 @@
         '<div class="cov-box"><span>رقم</span></div>' +
         '<div class="cov-no"><i>◄</i><b>( ' + A.d(c.no) + " )</b></div>" +
         '<div class="cov-grade">' + esc(g.name) + "</div>" +
+        '<div class="cov-cnt">عدد الطلاب: <b>' + A.d(c.list.length) + "</b></div>" +
         '<div class="cov-sigs"><div><span>رئيس الكنترول</span><b>' + esc(s.controlHead || "") + "</b></div>" +
         "<div><span>رئيس اللجان</span><b>" + esc(s.principal || "") + "</b></div></div>" +
         "</div>";

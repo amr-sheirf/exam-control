@@ -204,6 +204,8 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .cov-no i{font-style:normal;color:#c0392b;font-size:16pt}
 .cov-no b{background:#d9d9d9;font-size:38pt;font-weight:800;padding:2mm 16mm;letter-spacing:2px}
 .cov-grade{background:#d9d9d9;font-weight:800;font-size:18pt;padding:3mm 14mm;min-width:120mm}
+.cov-cnt{font-size:15pt;font-weight:700;color:#1b1b1b;border:1.4px solid #1b1b1b;border-radius:2mm;padding:2mm 10mm}
+.cov-cnt b{font-size:17pt;font-weight:800}
 .cov-sigs{display:flex;justify-content:space-between;width:100%;margin-top:auto;padding:0 4mm 2mm;font-size:10pt}
 .cov-sigs>div{text-align:center}
 .cov-sigs span{display:block;font-weight:700}
