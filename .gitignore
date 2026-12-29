@@ -6,3 +6,4 @@ control-backup-*
 students-*
 results-*
 *.csv
+dist/
