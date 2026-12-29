@@ -195,17 +195,22 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl.form td{text-align:right;height:11mm}
 
 /* ===== سجلات الكنترول: الاستمارات والأغلفة والمحاضر ===== */
-/* غلاف لجنة (سجل 27): العام الدراسي / لجنة / رقم / ( رقم اللجنة ) / الصف / التوقيعات */
-.cov{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7mm;flex:1 1 auto;height:100%;padding-top:6mm;text-align:center}
-.cov-year{background:#d9d9d9;color:#1b1b1b;font-weight:800;font-size:16pt;padding:3mm 12mm;min-width:120mm}
-.cov-box{border:1.4px solid #1b1b1b;padding:6mm 18mm;min-width:90mm;min-height:30mm;display:grid;place-items:center}
-.cov-box span{font-size:30pt;font-weight:800;color:#1b1b1b;line-height:1.1}
+/* غلاف لجنة (سجل 27): العام / لجنة رقم / ( رقم اللجنة ) / الأعداد / الصف / التوقيعات */
+.cov{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4.5mm;flex:1 1 auto;padding-top:4mm;text-align:center}
+.cov-year{background:#d9d9d9;color:#1b1b1b;font-weight:800;font-size:15pt;padding:2.6mm 12mm;min-width:130mm}
+.cov-title{font-size:22pt;font-weight:800;color:#1b1b1b;letter-spacing:1px;margin-top:2mm}
 .cov-no{display:flex;align-items:center;gap:6mm}
-.cov-no i{font-style:normal;color:#c0392b;font-size:16pt}
-.cov-no b{background:#d9d9d9;font-size:38pt;font-weight:800;padding:2mm 16mm;letter-spacing:2px}
-.cov-grade{background:#d9d9d9;font-weight:800;font-size:18pt;padding:3mm 14mm;min-width:120mm}
-.cov-cnt{font-size:15pt;font-weight:700;color:#1b1b1b;border:1.4px solid #1b1b1b;border-radius:2mm;padding:2mm 10mm}
-.cov-cnt b{font-size:17pt;font-weight:800}
+.cov-no i{font-style:normal;color:#c0392b;font-size:15pt}
+.cov-no b{background:#d9d9d9;font-size:34pt;font-weight:800;padding:1.5mm 16mm;letter-spacing:2px}
+.cov-line{display:flex;align-items:center;gap:4mm;font-size:13pt;font-weight:700;color:#1b1b1b}
+.cov-lbl{background:#d9d9d9;padding:1.6mm 8mm;font-size:12pt}
+.cov-num{border:1.4px solid #1b1b1b;padding:1mm 7mm;font-size:15pt;font-weight:800;min-width:24mm;display:inline-block}
+.cov-cells{display:flex;gap:5mm;justify-content:center}
+.cov-cell{background:#d9d9d9;padding:1.4mm 9mm;min-width:34mm;display:flex;flex-direction:column;align-items:center;gap:.6mm}
+.cov-cell span{font-size:11pt;font-weight:700;color:#1b1b1b}
+.cov-cell b{font-size:15pt;font-weight:800;color:#1b1b1b}
+.cov-cells3 .cov-cell{min-width:28mm}
+.cov-grade{background:#d9d9d9;font-weight:800;font-size:17pt;padding:2.4mm 14mm;min-width:130mm;margin-top:1mm}
 .cov-sigs{display:flex;justify-content:space-between;width:100%;margin-top:auto;padding:0 4mm 2mm;font-size:10pt}
 .cov-sigs>div{text-align:center}
 .cov-sigs span{display:block;font-weight:700}

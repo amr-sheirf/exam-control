@@ -657,20 +657,34 @@
     return doc({ title: "الغياب اليومى", left: "", right: termTitle(g), pages: [head + tblWrap(thead, rows, "big")] });
   };
 
-  // 27) أغلفة وملصقات الكنترول — غلاف لكل لجنة بنفس تصميمه:
-  //     العام الدراسي / لجنة / رقم / ( رقم اللجنة ) / الصف / رئيس الكنترول ورئيس اللجان
+  // 27) أغلفة وملصقات الكنترول — غلاف لكل لجنة على تصميمه:
+  //     العام الدراسي / لجنة رقم / ( رقم اللجنة ) / عدد التلاميذ / أرقام الجلوس من-إلى /
+  //     مسلم ومسيحى ودمج / بنين وبنات / حالة القيد / الصف / رئيس الكنترول ورئيس اللجان
   B.envlbl = function (g) {
     var coms = comsOf(g);
     if (!coms.length) return "<p>لا توجد لجان للصف ده. وزّع الطلاب على اللجان من شاشة «الجلوس واللجان» الأول.</p>";
     var s = db.settings;
+    var cnt = function (arr, f) { return A.d(arr.filter(f).length); };
     var bodies = coms.map(function (c) {
+      var list = c.list, st = seatsOf(list);
+      var rel = function (v) { return function (x) { return (x.religion || "") === v; }; };
+      var fem = function (x) { return A.genderOf(x) !== "ذكر"; };
+      var girls = list.filter(fem);
+      var boys = list.filter(function (x) { return !fem(x); });
+      var stat = function (v) { return function (x) { return (x.status || "مستجد") === v; }; };
+      var merged = list.filter(function (x) { return x.merge === "نعم"; });
+      var cell = function (k, v) { return '<div class="cov-cell"><span>' + k + "</span><b>" + v + "</b></div>"; };
       return '<div class="cov">' +
         '<div class="cov-year">العام الدراسى ' + A.d(esc(s.year)) + "م</div>" +
-        '<div class="cov-box"><span>لجنة</span></div>' +
-        '<div class="cov-box"><span>رقم</span></div>' +
+        '<div class="cov-title">لجنة رقم</div>' +
         '<div class="cov-no"><i>◄</i><b>( ' + A.d(c.no) + " )</b></div>" +
+        '<div class="cov-line"><span>عدد التلاميذ باللجنة:</span><b class="cov-num">' + A.d(list.length) + "</b></div>" +
+        '<div class="cov-line"><span class="cov-lbl">أرقام الجلوس</span><span>من</span><b class="cov-num">' + (st.length ? A.d(Math.min.apply(null, st)) : "") +
+        '</b><span>إلى</span><b class="cov-num">' + (st.length ? A.d(Math.max.apply(null, st)) : "") + "</b></div>" +
+        '<div class="cov-cells">' + cell("مسلم", cnt(list, rel("مسلم"))) + cell("مسيحى", cnt(list, rel("مسيحى"))) + cell("دمج", A.d(merged.length)) + "</div>" +
+        '<div class="cov-cells">' + cell("بنين", A.d(boys.length)) + cell("بنات", A.d(girls.length)) + "</div>" +
+        '<div class="cov-cells cov-cells3">' + cell("مستجد", cnt(list, stat("مستجد"))) + cell("منقول", cnt(list, stat("منقول"))) + cell("معيد", cnt(list, stat("معيد"))) + "</div>" +
         '<div class="cov-grade">' + esc(g.name) + "</div>" +
-        '<div class="cov-cnt">عدد الطلاب: <b>' + A.d(c.list.length) + "</b></div>" +
         '<div class="cov-sigs"><div><span>رئيس الكنترول</span><b>' + esc(s.controlHead || "") + "</b></div>" +
         "<div><span>رئيس اللجان</span><b>" + esc(s.principal || "") + "</b></div></div>" +
         "</div>";
