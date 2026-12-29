@@ -193,6 +193,28 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl.big th,.pf-tbl.big td{padding:2.6mm 2mm}
 .pf-tbl.form th{width:32%;text-align:right;background:#EDE3D8}
 .pf-tbl.form td{text-align:right;height:11mm}
+
+/* ===== سجلات الكنترول: الاستمارات والأغلفة والمحاضر ===== */
+.slips{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
+.slip{border:1px solid #6b6b6b;border-radius:2mm;padding:2mm 2.6mm;font-size:8.2pt;line-height:1.7;min-height:58mm;display:flex;flex-direction:column}
+.slip h4{margin:.6mm 0 1mm;text-align:center;font-size:10pt;color:#5B2416}
+.slip .sl-h{text-align:center;font-size:7pt;color:#666;line-height:1.4}
+.slip .sl-f{margin-top:auto;display:flex;justify-content:space-between;gap:2mm;font-size:7.6pt}
+.envs{display:grid;grid-template-columns:1fr 1fr;gap:4mm}
+.env{border:1px dashed #8a8a8a;border-radius:2mm;padding:3mm 3mm 2mm;display:flex;flex-direction:column}
+.env-h{text-align:center;font-size:7.6pt;color:#666}
+.env-t{text-align:center;font-weight:800;font-size:11pt;color:#5B2416;margin:.6mm 0 1.4mm}
+.env .pf-tbl.form{font-size:9pt;margin-top:0}
+.env .pf-tbl.form th{width:34%;font-size:8.4pt}
+.env .pf-tbl.form td{height:8mm}
+.env-c{font-size:7pt;color:#555}
+.chk-list{display:flex;gap:3mm;font-size:8pt;flex-wrap:wrap}
+.env-s{display:flex;justify-content:space-around;gap:3mm;text-align:center;font-size:8pt;margin-top:2mm}
+.env-s b{display:block;font-weight:700;font-size:8pt}
+.env-n{display:block;font-size:7pt;color:#555}
+.ten-f{font-size:9.5pt;line-height:2.1;margin-top:1mm}
+.pf-stats2{display:flex;gap:6mm;justify-content:center;font-size:8.4pt;color:#333;margin:1.4mm 0 .6mm;flex-wrap:wrap}
+
 /* شيت الكنترول: جدول واحد شامل كل المواد بأعمدة ضيقة */
 .pf-tbl.ctl{font-size:6.2pt;margin-top:1.5mm}
 .pf-tbl.ctl.tight{font-size:5.9pt}
