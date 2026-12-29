@@ -418,6 +418,13 @@
       // كشف الصف الحالي في اللجنة: الأعمدة مسلسل، الاسم، رقم الجلوس — والصف مكتوب في رأس الكشف
       var list = A.studentsOf(g.id).filter(function (s) { return String(s.committee) === no; });
       if (!list.length) return;
+      // ترتيب الكشف حسب رقم الجلوس (مش بالاسم ولا بالنوع)
+      list = list.slice().sort(function (a, b) {
+        var x = parseInt(a.seat, 10), y = parseInt(b.seat, 10);
+        if (isNaN(x)) return 1;
+        if (isNaN(y)) return -1;
+        return x - y;
+      });
       var boys = list.filter(function (s) { return A.genderOf(s) === "ذكر"; }).length;
       var thead = '<tr><th class="c-sr">مسلسل</th><th>الاسم</th><th class="c-st">رقم الجلوس</th><th class="c-en">حالة القيد</th></tr>';
       var rh = list.map(function (s, i) {
