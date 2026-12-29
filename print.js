@@ -19,7 +19,7 @@
     ["counts", "بيان بأعداد التلاميذ المتقدمين للامتحان", "P"],
     ["absslip", "استمارة غياب", "P"],
     ["dailyabs", "الغياب اليومى", "P"],
-    ["envlbl", "أغلفة وملصقات الكنترول", "P"],
+    ["envlbl", "أغلفة وملصقات الكنترول (غلاف لكل لجنة)", "P"],
     ["ten", "محضر مراجعة نسبة 10% من أوراق الإجابة", "P"]
   ];
   state.pdoc = state.pdoc || "";
@@ -657,36 +657,24 @@
     return doc({ title: "الغياب اليومى", left: "", right: termTitle(g), pages: [head + tblWrap(thead, rows, "big")] });
   };
 
-  // 27) أغلفة وملصقات الكنترول — غلاف لكل مادة، نسختين في الصفحة
+  // 27) أغلفة وملصقات الكنترول — غلاف لكل لجنة بنفس تصميمه:
+  //     العام الدراسي / لجنة / رقم / ( رقم اللجنة ) / الصف / رئيس الكنترول ورئيس اللجان
   B.envlbl = function (g) {
-    var subs = A.subjectsOf(g.id);
-    if (!subs.length) return "<p>لا توجد مواد للصف ده.</p>";
-    var sel = state.psub ? subs.filter(function (x) { return x.id === state.psub; }) : subs;
-    var list = A.studentsOf(g.id);
-    var cover = function (sub) {
-      var by = {};
-      list.forEach(function (s) { if (s.committee) (by[s.committee] = (by[s.committee] || 0) + 1); });
-      var coms = Object.keys(by).sort(function (a, b) { return (+a) - (+b); });
-      var comLine = coms.length ? coms.map(function (k) { return "لجنة " + A.d(k) + ": " + A.d(by[k]); }).join("  —  ") : "";
-      return '<div class="env">' +
-        '<div class="env-h">' + esc(db.settings.school || "") + " — " + esc(db.settings.admin || "") + "</div>" +
-        '<div class="env-t">غلاف أوراق الامتحان</div>' +
-        '<table class="pf-tbl form"><tbody>' +
-        "<tr><th>الصف</th><td>" + esc(g.name) + "</td></tr>" +
-        "<tr><th>المادة</th><td>" + esc(sub.name) + "</td></tr>" +
-        "<tr><th>الفصل الدراسي</th><td>" + esc(termName()) + "</td></tr>" +
-        "<tr><th>عدد التلاميذ</th><td>" + A.d(list.length) + (comLine ? ' <span class="env-c">(' + comLine + ")</span>" : "") + "</td></tr>" +
-        "<tr><th>عدد الأوراق</th><td></td></tr>" +
-        "<tr><th>اليوم والتاريخ</th><td></td></tr>" +
-        '<tr><th>نوع الامتحان</th><td><span class="chk-list"><span>☐ نصف العام</span><span>☐ آخر العام</span><span>☐ الدور الثاني</span></span></td></tr>' +
-        '<tr><th>الفترة / الزمن</th><td></td></tr>' +
-        "</tbody></table>" +
-        '<div class="env-s"><div><b>رئيس الكنترول</b><span class="pf-ln"></span><span class="env-n">' + esc(db.settings.controlHead || "") + '</span></div>' +
-        '<div><b>رئيس اللجان</b><span class="pf-ln"></span><span class="env-n">' + esc(db.settings.principal || "") + "</span></div></div>" +
+    var coms = comsOf(g);
+    if (!coms.length) return "<p>لا توجد لجان للصف ده. وزّع الطلاب على اللجان من شاشة «الجلوس واللجان» الأول.</p>";
+    var s = db.settings;
+    var bodies = coms.map(function (c) {
+      return '<div class="cov">' +
+        '<div class="cov-year">العام الدراسى ' + A.d(esc(s.year)) + "م</div>" +
+        '<div class="cov-box"><span>لجنة</span></div>' +
+        '<div class="cov-box"><span>رقم</span></div>' +
+        '<div class="cov-no"><i>◄</i><b>( ' + A.d(c.no) + " )</b></div>" +
+        '<div class="cov-grade">' + esc(g.name) + "</div>" +
+        '<div class="cov-sigs"><div><span>رئيس الكنترول</span><b>' + esc(s.controlHead || "") + "</b></div>" +
+        "<div><span>رئيس اللجان</span><b>" + esc(s.principal || "") + "</b></div></div>" +
         "</div>";
-    };
-    var bodies = chunk(sel.map(cover), 2).map(function (p) { return '<div class="envs">' + p.join("") + "</div>"; });
-    return doc({ title: "أغلفة وملصقات الكنترول", left: "", right: termTitle(g), pages: bodies });
+    });
+    return doc({ title: "أغلفة وملصقات الكنترول", bare: true, pages: bodies });
   };
 
   // 24) محضر مراجعة نسبة 10% من أوراق الإجابة

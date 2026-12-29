@@ -195,6 +195,20 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl.form td{text-align:right;height:11mm}
 
 /* ===== سجلات الكنترول: الاستمارات والأغلفة والمحاضر ===== */
+/* غلاف لجنة (سجل 27): العام الدراسي / لجنة / رقم / ( رقم اللجنة ) / الصف / التوقيعات */
+.cov{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7mm;flex:1 1 auto;height:100%;padding-top:6mm;text-align:center}
+.cov-year{background:#d9d9d9;color:#1b1b1b;font-weight:800;font-size:16pt;padding:3mm 12mm;min-width:120mm}
+.cov-box{border:1.4px solid #1b1b1b;padding:6mm 18mm;min-width:90mm;min-height:30mm;display:grid;place-items:center}
+.cov-box span{font-size:30pt;font-weight:800;color:#1b1b1b;line-height:1.1}
+.cov-no{display:flex;align-items:center;gap:6mm}
+.cov-no i{font-style:normal;color:#c0392b;font-size:16pt}
+.cov-no b{background:#d9d9d9;font-size:38pt;font-weight:800;padding:2mm 16mm;letter-spacing:2px}
+.cov-grade{background:#d9d9d9;font-weight:800;font-size:18pt;padding:3mm 14mm;min-width:120mm}
+.cov-sigs{display:flex;justify-content:space-between;width:100%;margin-top:auto;padding:0 4mm 2mm;font-size:10pt}
+.cov-sigs>div{text-align:center}
+.cov-sigs span{display:block;font-weight:700}
+.cov-sigs b{display:block;font-weight:800;font-size:11pt;margin-top:1mm}
+
 .slips{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
 .slip{border:1px solid #6b6b6b;border-radius:2mm;padding:2mm 2.6mm;font-size:8.2pt;line-height:1.7;min-height:58mm;display:flex;flex-direction:column}
 .slip h4{margin:.6mm 0 1mm;text-align:center;font-size:10pt;color:#5B2416}
