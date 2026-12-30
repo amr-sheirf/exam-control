@@ -7,3 +7,4 @@ students-*
 results-*
 *.csv
 dist/
+build-exe/
