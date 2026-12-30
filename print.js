@@ -757,14 +757,36 @@
     }
     return out;
   }
+  // أكبر خط يدخل في صفحة واحدة: بنقيس المحتوى في صفحة بنفس مقاس الطباعة وبنختار أكبر مقاس يدخل
+  var FIT_SIZES = [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10.5, 10, 9.5];
+  var lastFit = 0;
+  function fitReg(html, title) {
+    var host = probeHost();
+    // بنقيس على صفحة كاملة بنفس الرأس والتذييل ومقاس الورقة بالظبط
+    var pg = document.createElement("section");
+    pg.className = "pg";
+    pg.style.cssText = "width:209.5mm;height:270mm;padding:8mm 7mm;overflow:hidden;box-sizing:border-box";
+    host.appendChild(pg);
+    var head = phead(title, "", ""), foot = pfoot(1, 1, "");
+    var chosen = FIT_SIZES[FIT_SIZES.length - 1];
+    for (var i = 0; i < FIT_SIZES.length; i++) {
+      pg.innerHTML = head + '<div class="regfit" style="font-size:' + FIT_SIZES[i] + 'pt">' + html + "</div>" + foot;
+      if (pg.scrollHeight <= pg.clientHeight + 1) { chosen = FIT_SIZES[i]; break; }
+    }
+    document.body.removeChild(host);
+    lastFit = chosen;
+    return '<div class="regfit" style="font-size:' + chosen + 'pt">' + html + "</div>";
+  }
   function regDoc(title, pages) {
     var g = A.curGrade();
-    return doc({ title: title, left: "", right: g ? termTitle(g) : "", pages: pages });
+    var fits = pages.map(function (x) { return fitReg(x, title); });
+    if (window.console && console.debug) console.debug("register", title, "font", lastFit, "pages", fits.length);
+    return doc({ title: title, left: "", right: g ? termTitle(g) : "", pages: fits });
   }
   function sigLine(l, r) {
     return '<div class="reg-sig"><div><b>' + l + '</b><span class="pf-ln"></span></div><div><b>' + r + '</b><span class="pf-ln"></span></div></div>';
   }
-  var NAME_THEAD = "<tr><th class='c-m'>م</th><th>الإســـــــــــــــــــــــــم</th><th>الوظيفة</th><th>العمل المكلف به</th><th>التوقيع</th></tr>";
+  var NAME_THEAD = "<tr><th class='c-m'>م</th><th class='c-name'>الاسم</th><th class='c-job'>الوظيفة</th><th class='c-work'>العمل المكلف به</th><th class='c-sig'>التوقيع</th></tr>";
   var DAY_HDR = ["السبت", "الاحد", "الاثنين", "الثلاثاء", "الأربعاء"];
 
   // 1) تشكيل لجنة النظام والمراقبة
@@ -791,7 +813,7 @@
       }), "big");
     return regDoc("تعيين مراقبى اللجان", [
       ln("إنــه فى يوم " + dots(24) + " الموافق : / / 20 م قد تم تكليف كل من السادة الآتية أسماؤهم كمراقبى أدوار اللجان :") +
-      tblWrap(NAME_THEAD, blanksRows(12, ["", "", "", "", ""]), "big") + after
+      tblWrap(NAME_THEAD, blanksRows(10, ["", "", "", "", ""]), "big") + after
     ]);
   };
 
@@ -820,7 +842,7 @@
   // 4) تعيين مسئول الأمن
   B.rSecurity = function () {
     var rows = blanksRows(2, ["", "", ""]).map(function (r) { return r.replace("<td></td><td></td>", "<td></td><td></td>"); });
-    var thead = "<tr><th class='c-m'>م</th><th>الإســـــــــــــــــــــــــم</th><th>التوقيع</th></tr>";
+    var thead = "<tr><th class='c-m'>م</th><th>الاسم</th><th>التوقيع</th></tr>";
     var body = rows.map(function (r) { return r; }).join("");
     var after = ln("<b>مهام مسئول الأمن :-</b>") +
       tblWrap("<tr><th class='c-m'>م</th><th>المهام</th></tr>",
@@ -874,18 +896,14 @@
     var pg1 = tblWrap("<tr><th class='c-m'>م</th><th>التعليمات</th></tr>", items.map(function (t, i) {
       return "<tr><td>" + A.d(i + 1) + "</td><td class='nm'>" + esc(t) + "</td></tr>";
     }), "big");
-    var rows = [];
-    for (var i = 0; i < 20; i++) rows.push("<tr><td>" + A.d(i + 1) + "</td><td></td><td></td><td>" + A.d(i + 21) + "</td><td></td><td></td></tr>");
-    var pg2 = ln("<b>توقيعات بالعلم بتعليمات سير الإمتحانات</b>") +
-      tblWrap("<tr><th class='c-m'>م</th><th>الاسم</th><th>التوقيع</th><th class='c-m'>م</th><th>الاسم</th><th>التوقيع</th></tr>", rows, "big");
-    return regDoc("تعليمات سير الامتحانات", [pg1, pg2]);
+    return regDoc("تعليمات سير الامتحانات", [pg1]);
   };
 
   // 7) إقرار موانع الامتحانات
   function preventBody(title, note) {
     var thead = "<tr><th class='c-m'>م</th><th>الاسم</th><th colspan='2'>المانع</th><th>اسم التلميذ</th><th>الصف</th><th>التوقيع</th></tr>" +
       "<tr><th></th><th></th><th>يوجد</th><th>لا يوجد</th><th></th><th></th><th></th></tr>";
-    return regDoc(title, [ln(note) + tblWrap(thead, blanksRows(15, ["", "", "", "", "", ""]), "big")]);
+    return regDoc(title, [ln(note) + tblWrap(thead, blanksRows(12, ["", "", "", "", "", ""]), "big")]);
   }
   B.rPrevent = function () {
     return preventBody("إقـــرار موانع الإمتحانات", "أقر أنا الموقع أدناه بأن هذا إقرار منى بوجود موانع للامتحانات من عدمــه :");
@@ -898,7 +916,7 @@
   B.rSort = function () {
     return regDoc("محضر فرز أوراق الإجابــة", [
       ln("إنــه فى يوم " + dots(24) + " الموافق : / / 20 م قد تم تشكيل لجنة من السادة الإداريين لفرز أوراق الإجابة للصفوف الرابع والخامس والسادس والتأكد من صحة الأوراق ومدى مناسبتها للإجابة") +
-      tblWrap("<tr><th class='c-m'>م</th><th>الإســـــــــــــــــــــــــم</th><th>التوقيع</th></tr>", blanksRows(6, ["", ""]), "big")
+      tblWrap("<tr><th class='c-m'>م</th><th>الاسم</th><th>التوقيع</th></tr>", blanksRows(6, ["", ""]), "big")
     ]);
   };
 
@@ -907,7 +925,7 @@
     var rows = [];
     for (var i = 0; i < 15; i++) rows.push("<tr><td>" + A.d(i + 1) + "</td><td></td><td>" + A.d(i + 16) + "</td><td></td></tr>");
     return regDoc("كشف بأسماء المنتدبين من خارج المدرسـة", [
-      tblWrap("<tr><th class='c-m'>م</th><th>الإســـــــــــــــــــــــــم</th><th class='c-m'>م</th><th>الإســـــــــــــــــــــــــم</th></tr>", rows, "big")
+      tblWrap("<tr><th class='c-m'>م</th><th>الاسم</th><th class='c-m'>م</th><th>الاسم</th></tr>", rows, "big")
     ]);
   };
 
@@ -940,8 +958,7 @@
         }), "big") +
       sigLine("رئيس اللجان", "رئيس الكنترول");
     return regDoc("محضر فتح وغلق حجرة الكنترول", [
-      ln("<b>محضر فتح حجرة الكنترول</b>") + open,
-      ln("<b>محضر غلق حجرة الكنترول</b>") + close
+      ln("<b>محضر فتح حجرة الكنترول</b>") + open + '<div class="reg-sep"></div>' + ln("<b>محضر غلق حجرة الكنترول</b>") + close
     ]);
   };
 
@@ -958,8 +975,7 @@
       tblWrap("<tr><th class='c-m'>م</th><th>الاسم</th><th>التوقيع</th></tr>", blanksRows(3, ["", ""]), "big") +
       sigLine("رئيس اللجان", "رئيس الكنترول");
     return regDoc("محضر فتح وغلق حجرة الأسئلة", [
-      ln("<b>محضر فتح حجرة الأسئلة</b>") + open,
-      ln("<b>محضر غلق حجرة الأسئلة</b>") + close
+      ln("<b>محضر فتح حجرة الأسئلة</b>") + open + '<div class="reg-sep"></div>' + ln("<b>محضر غلق حجرة الأسئلة</b>") + close
     ]);
   };
 
