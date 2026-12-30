@@ -210,6 +210,19 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .regfit .c-job{width:17%}
 .regfit .c-work{width:28%}
 .regfit .c-sig{width:14%}
+
+/* جدول المحضر بيمتد لآخر الصفحة زي شيتاته، وصفوفه متساوية */
+.pg > .regfit.regfill{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+.regfit.regfill table.pf-tbl{flex:1 1 auto}
+.regfit.regfill table.pf-tbl tbody{height:100%}
+.regfit table.pf-tbl thead{break-inside:avoid;page-break-inside:avoid}
+.regfit table.pf-tbl thead th{overflow:hidden}
+
+/* حدود كاملة لكل خلية وحدود خارجية للجدول — من غير خطوط ناقصة أو مضاعفة */
+.regfit table.pf-tbl{border-collapse:separate;border-spacing:0;border:1px solid #6b6b6b}
+.regfit table.pf-tbl th,.regfit table.pf-tbl td{border:0;border-left:1px solid #6b6b6b;border-bottom:1px solid #6b6b6b}
+.regfit table.pf-tbl tr > *:last-child{border-left:0}
+.regfit table.pf-tbl tbody tr:last-child > *{border-bottom:0}
 .reg-sep{border-top:1px dashed #8a8a8a;margin:1.2em 0 .6em}
 
 .reg-t{font-size:9.6pt;line-height:2.05;margin-top:1.4mm;text-align:justify}

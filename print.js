@@ -775,7 +775,7 @@
     }
     document.body.removeChild(host);
     lastFit = chosen;
-    return '<div class="regfit" style="font-size:' + chosen + 'pt">' + html + "</div>";
+    return '<div class="regfit regfill" style="font-size:' + chosen + 'pt">' + html + "</div>";
   }
   function regDoc(title, pages) {
     var g = A.curGrade();
