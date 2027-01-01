@@ -858,9 +858,11 @@
     if (!subs.length) return;
     var head = (rows[hdr] || []).map(function (c) { return A.normHdr(c); });
     var cols = [];
+    var strip = function (t) { return String(t || "").replace(/^ال/, ""); };
     subs.forEach(function (sub) {
-      var ns = A.normHdr(sub.name);
-      head.forEach(function (h, ci) {
+      var ns = strip(A.normHdr(sub.name));
+      head.forEach(function (h0, ci) {
+        var h = strip(h0);
         if (!h || h.indexOf(ns) < 0) return;
         if (/تقييم|تحريري|درجه|درجة/.test(h)) {
           cols.push({ ci: ci, sub: sub, kind: /تحريري/.test(h) ? "w" : (/درجه|درجة/.test(h) ? "t" : "a") });
