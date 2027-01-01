@@ -431,7 +431,7 @@
     A.save(); render();
   };
   // ---- students: one column scheme shared by the export, the template and the import
-  var COLS = A.stuCols().map(function (t) { return t.replace(/\n/g, " "); }), KEYS = A.stuEditKeys();
+  var COLS = A.stuCols().map(function (t) { return t.replace(/\n/g, " "); }), KEYS = A.stuEditKeys().concat(["abs1", "abs2"]);
   A.download = function (name, text, type) {
     var blob = new Blob([type ? text : "\ufeff" + text], { type: type || "text/csv;charset=utf-8" });
     var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
@@ -664,6 +664,8 @@
     if (hit) return hit.name;
     var inc = cand.filter(function (c) { return c.n && (n.indexOf(c.n) >= 0 || c.n.indexOf(n) === 0); });
     if (inc.length) { inc.sort(function (a, b) { return b.n.length - a.n.length; }); return inc[0].name; }
+    // الرقم لوحده مش دليل على الصف: «تجميع1» مش معناها الصف الأول
+    if (!/صف|ابتدائ|اعداد|إعداد|ثانو|رياض|kg/.test(String(txt))) return null;
     var o = bkOrd(n);
     if (o) {
       var same = cand.filter(function (c) { return bkOrd(c.n) === o; });
@@ -753,6 +755,19 @@
     }
     var nids = {}, codes = {};
     db.students.forEach(function (s) { if (s.nid) nids[s.nid] = 1; if (s.code) codes[s.code] = 1; });
+    // فهارس الطلاب الموجودين: الاستيراد بيحدّثهم مش بيرفضهم
+    function idxFor(gid) {
+      var byNid = {}, byCode = {}, bySeat = {}, byName = {};
+      db.students.forEach(function (s) {
+        if (gid && s.gradeId !== gid) return;
+        if (s.nid) byNid[s.nid] = s;
+        if (s.code) byCode[s.code] = s;
+        if (s.seat) bySeat[s.seat + "|" + (s.name || "")] = s;
+        var nm = A.normHdr(s.name || "");
+        if (nm) (byName[nm] = byName[nm] || []).push(s);
+      });
+      return { byNid: byNid, byCode: byCode, bySeat: bySeat, byName: byName };
+    }
     var parsed = Object.keys(wb.Sheets || {});
     parsed.forEach(function (nm) {
       var rows = XLSX.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: true, defval: "" });
@@ -776,6 +791,8 @@
       if (idx.name == null) { plan.skipped.push("ورقة «" + nm + "» مفيش فيها عمود اسم التلميذ — اتخطّت"); return; }
       if (gname && !plan.stage && stageOf[gname]) plan.stage = stageOf[gname];
       var sh = { sheet: nm, grade: gname || "", students: [] };
+      var ex = null;   // فهارس الطلاب الموجودين في نفس الصف
+      if (gname) { var gg = db.grades.filter(function (x) { return x.name === gname; })[0]; if (gg) ex = idxFor(gg.id); }
       rows.slice(hdr + 1).forEach(function (c, k) {
         var ln = hdr + 2 + k, where = nm + " سطر " + ln + ": ";
         var o = {};
@@ -784,8 +801,14 @@
         KEYS.forEach(function (kk) { if (o[kk] !== "") o[kk] = A.ar2en(o[kk]); });
         if (!o.name) { plan.errs.push(where + "اسم التلميذ فارغ"); return; }
         if (o.nid && !A.nidInfo(o.nid)) { plan.errs.push(where + A.NID_MSG + " (المكتوب: " + o.nid + ")"); return; }
-        if (o.code && codes[o.code]) { plan.errs.push(where + "الكود " + o.code + " مستخدم قبل كده"); return; }
-        if (o.nid && nids[o.nid]) { plan.errs.push(where + "الرقم القومي " + o.nid + " مسجل لطالب تاني"); return; }
+        // هل الطالب ده موجود بالفعل؟ بنطابقه بالرقم القومي، ثم الكود، ثم الاسم + رقم الجلوس، ثم الاسم لوحده
+        var hit = null;
+        if (ex) {
+          if (o.nid && ex.byNid[o.nid]) hit = ex.byNid[o.nid];
+          else if (o.code && ex.byCode[o.code]) hit = ex.byCode[o.code];
+          else if (o.seat && ex.bySeat[o.seat + "|" + o.name]) hit = ex.bySeat[o.seat + "|" + o.name];
+          else { var cand = ex.byName[A.normHdr(o.name)] || []; if (cand.length === 1) hit = cand[0]; }
+        }
         var inf = A.nidInfo(o.nid);
         if (A.normHdr(o.gender) !== A.normHdr("أنثى") && A.normHdr(o.gender) !== A.normHdr("ذكر")) o.gender = inf ? inf.gender : "ذكر";
         else o.gender = A.normHdr(o.gender) === A.normHdr("أنثى") ? "أنثى" : "ذكر";
@@ -799,16 +822,104 @@
         }
         o.id = A.uid();
         if (inf) o.birth = inf.birth;
-        if (o.code) codes[o.code] = 1;
-        if (o.nid) nids[o.nid] = 1;
+        if (hit) {
+          o._upd = hit.id;
+          o._old = hit;
+          var ch = [];
+          KEYS.forEach(function (kk) {
+            if (kk === "name" || o[kk] === "" || o[kk] == null) return;
+            var cur = hit[kk] == null ? "" : String(hit[kk]);
+            if (cur !== String(o[kk])) ch.push(kk);
+          });
+          o._chg = ch;
+        } else {
+          if (o.code && codes[o.code]) { plan.errs.push(where + "الكود " + o.code + " مستخدم قبل كده"); return; }
+          if (o.nid && nids[o.nid]) { plan.errs.push(where + "الرقم القومي " + o.nid + " مسجل لطالب تاني"); return; }
+          if (o.code) codes[o.code] = 1;
+          if (o.nid) nids[o.nid] = 1;
+        }
         sh.students.push(o);
       });
       plan.sheets.push(sh);
+      // درجات: أي عمود عنوانه «اسم المادة - تقييم / تحريري / درجة» (نفس صيغة تصدير الدرجات من التطبيق)
+      try { bkReadMarks(rows, hdr, idx, gname, nm, plan); } catch (e) { if (window.__bkDebug) console.debug("bkMarks ERR", String(e)); }
+      // نحتفظ بالورقة عشان نقرا منها الدرجات بعد ما الطلاب والمواد يتسجلوا
+      var hasSubCols = false;
+      (rows[hdr] || []).forEach(function (c) { if (/تقييم|تحريري/.test(String(c))) hasSubCols = true; });
+      if (hasSubCols || !plan.marksSrc) plan.marksSrc = { rows: rows, hdr: hdr, idx: idx, gname: gname, sheet: nm, strong: hasSubCols };
     });
     return plan;
   }
+  // قراءة أعمدة الدرجات لو الورقة فيها أعمدة مواد
+  function bkReadMarks(rows, hdr, idx, gname, nm, plan) {
+    var g = db.grades.filter(function (x) { return x.name === gname; })[0];
+    if (!g) return;
+    var subs = A.subjectsOf(g.id);
+    if (!subs.length) return;
+    var head = (rows[hdr] || []).map(function (c) { return A.normHdr(c); });
+    var cols = [];
+    subs.forEach(function (sub) {
+      var ns = A.normHdr(sub.name);
+      head.forEach(function (h, ci) {
+        if (!h || h.indexOf(ns) < 0) return;
+        if (/تقييم|تحريري|درجه|درجة/.test(h)) {
+          cols.push({ ci: ci, sub: sub, kind: /تحريري/.test(h) ? "w" : (/درجه|درجة/.test(h) ? "t" : "a") });
+        } else if (h === ns) {
+          // عمود المادة بالاسم لوحده = الدرجة الكلية للمادة
+          cols.push({ ci: ci, sub: sub, kind: "t" });
+        }
+      });
+    });
+    if (window.__bkDebug) console.debug("bkMarks", nm, "cols", cols.length, "hdr", hdr);
+    if (!cols.length) return;
+    // الفصل الدراسي من الورقة أو من الشاشة
+    var term = db.ui.term, all = "";
+    rows.slice(0, hdr + 1).forEach(function (r) { all += " " + r.join(" "); });
+    if (/الفصل الدراسي الثاني|اخر العام|آخر العام/.test(all)) term = "t2";
+    else if (/الفصل الدراسي الاول|الفصل الدراسي الأول|نصف العام/.test(all)) term = "t1";
+    if (!plan.marks) plan.marks = { term: term, rows: [], sheet: nm };
+    rows.slice(hdr + 1).forEach(function (c) {
+      var seat = idx.seat != null ? A.ar2en(bkClean(c[idx.seat])) : "";
+      var name = idx.name != null ? A.normHdr(bkClean(c[idx.name])) : "";
+      if (!seat && !name) return;
+      cols.forEach(function (col) {
+        var raw = bkClean(c[col.ci]);
+        if (raw === "") return;
+        var val = /^غ/.test(raw) ? "غ" : A.num(A.ar2en(raw));
+        if (val !== "غ" && typeof val !== "number") return;
+        plan.marks.rows.push({ seat: seat, name: name, subId: col.sub.id, sub: col.sub.name, kind: col.kind, val: val });
+      });
+    });
+  }
   // ورقة واحدة لكل صف: ملف الكنترول فيه كشوف طباعة كتير لنفس الطلاب، فبناخد ورقة البيانات الأساسية بس
   function bkConsolidate(plan) {
+    // ورقة فيها نفس طلاب ورقة أحسن منها (بنفس الاسم ورقم الجلوس أو الرقم القومي) تتخطى،
+    // حتى لو العنوان اللي جواها بيقول صف تاني — كشوف الدرجات والملفات الداخلية كلها لنفس الطلاب.
+    var seen = {}, sorted = plan.sheets.slice().sort(function (a, b) { return bscore2(b) - bscore2(a); });
+    function bscore2(sh) {
+      var b = bkNorm(sh.sheet), n = sh.students.length;
+      if (/^البياناتالاساسيه$|بياناتالطلاب|بياناتالتلاميذ|^بيانات/.test(b)) n += 100000;
+      if (/تجميع|شيت|احصاء|نتيجه|شهاده|كشفدرجات|ملف|رصد|غياب|شهادات/.test(b)) n -= 50000;
+      return n;
+    }
+    var kept = [];
+    sorted.forEach(function (sh) {
+      var dup = 0;
+      sh.students.forEach(function (o) {
+        var k1 = o.nid ? "n:" + o.nid : "", k2 = "s:" + (o.seat || "") + "|" + A.normHdr(o.name || "");
+        if ((k1 && seen[k1]) || seen[k2]) dup++;
+      });
+      if (sh.students.length && dup / sh.students.length > 0.5) {
+        plan.skipped.push("ورقة «" + sh.sheet + "» فيها نفس طلاب ورقة تانية اتقرأت — اتخطّت");
+        return;
+      }
+      sh.students.forEach(function (o) {
+        if (o.nid) seen["n:" + o.nid] = 1;
+        seen["s:" + (o.seat || "") + "|" + A.normHdr(o.name || "")] = 1;
+      });
+      kept.push(sh);
+    });
+    plan.sheets = kept;
     var keep = {}, order = [];
     function bscore(sh) {
       var b = bkNorm(sh.sheet), s = sh.students.length;
@@ -863,10 +974,17 @@
     h += bkSchoolTable(plan);
     var tot = plan.sheets.reduce(function (a, x) { return a + x.students.length; }, 0);
     if (plan.sheets.length) {
-      h += '<div class="card"><h3>طلاب كل صف</h3><div class="wrap"><table><thead><tr><th>ورقة الملف</th><th>الصف في التطبيق</th><th>طلاب هيتضافوا</th></tr></thead><tbody>' +
-        plan.sheets.map(function (x) { return "<tr><td>" + esc(x.file && x.file !== x.sheet ? x.file + " — " + x.sheet : x.sheet) + "</td><td>" + (x.grade ? esc(x.grade) : '<span class="bad">اختار الصف</span>') + "</td><td>" + A.d(x.students.length) + "</td></tr>"; }).join("") +
-        '</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td>' + A.d(tot) + "</td></tr></tfoot></table></div>" +
-        '<p class="muted">كل صف بيتسجل لوحده بأرقام جلوسه، ومفيش خلط بين الصفوف.</p></div>';
+      var cntNew = 0, cntUpd = 0, cntChg = 0;
+      plan.sheets.forEach(function (x) { x.students.forEach(function (o) { if (o._upd) { cntUpd++; cntChg += (o._chg || []).length; } else cntNew++; }); });
+      h += '<div class="card"><h3>طلاب كل صف</h3><div class="wrap"><table><thead><tr><th>ورقة الملف</th><th>الصف في التطبيق</th><th>طلاب جداد</th><th>طلاب هيتحدّثوا</th></tr></thead><tbody>' +
+        plan.sheets.map(function (x) {
+          var a = 0, u = 0; x.students.forEach(function (o) { if (o._upd) u++; else a++; });
+          return "<tr><td>" + esc(x.file && x.file !== x.sheet ? x.file + " — " + x.sheet : x.sheet) + "</td><td>" + (x.grade ? esc(x.grade) : '<span class="bad">اختار الصف</span>') + "</td><td>" + A.d(a) + "</td><td>" + A.d(u) + "</td></tr>";
+        }).join("") +
+        '</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td>' + A.d(cntNew) + "</td><td>" + A.d(cntUpd) + "</td></tr></tfoot></table></div>" +
+        '<p class="muted">الطالب الموجود بيتحدّث بنفس رقمه القومي أو الكود أو اسمه — مش بيتضاف تاني ومش بيترفض.' + (cntUpd ? " هيتغيّر " + A.d(cntChg) + " خانة في الطلاب الموجودين." : "") +
+        (plan.marks && plan.marks.rows.length ? " وهيتستورد " + A.d(plan.marks.rows.length) + " درجة من ورقة «" + esc(plan.marks.sheet) + "»." : "") +
+        " كل صف بيتسجل لوحده بأرقام جلوسه، ومفيش خلط بين الصفوف.</p></div>";
     }
     if (plan.skipped.length) h += '<div class="warnbox"><b>أوراق اتخطّت:</b><ul>' + plan.skipped.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
     if (plan.errs.length) h += '<div class="warnbox"><b>سطور مرفوضة (' + A.d(plan.errs.length) + '):</b><ul class="errs">' + plan.errs.slice(0, 25).map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
@@ -881,14 +999,58 @@
       if (plan.school[k] == null || plan.school[k] === "" || k === "stage") return;
       s[k] = plan.school[k]; fields++;
     });
+    var upd = 0, marks = 0, per = [];
     plan.sheets.forEach(function (sh) {
       var g = A.db.grades.filter(function (x) { return x.name === sh.grade; })[0];
       if (!g) return;
-      sh.students.forEach(function (o) { o.gradeId = g.id; A.db.students.push(o); added++; });
-      per.push({ grade: sh.grade, n: sh.students.length });
+      var a = 0, u = 0;
+      sh.students.forEach(function (o) {
+        if (o._upd) {
+          var t = A.db.students.filter(function (x) { return x.id === o._upd; })[0];
+          if (t) {
+            KEYS.forEach(function (k) { if (o[k] !== "" && o[k] != null) t[k] = o[k]; });
+            if (o.name) t.name = o.name;
+            u++; upd++;
+          }
+          return;
+        }
+        delete o._upd; delete o._old; delete o._chg;
+        o.gradeId = g.id; A.db.students.push(o); a++; added++;
+      });
+      per.push({ grade: sh.grade, n: a, u: u });
     });
+    // قراءة الدرجات بعد ما الطلاب اتسجلوا (الصفوف والمواد بتكون اتجهزت)
+    if (plan.marksSrc) {
+      try {
+        var ms = plan.marksSrc, mg = A.db.grades.filter(function (x) { return x.name === ms.gname; })[0];
+        if (mg && A.subjectsOf(mg.id).length) {
+          var p2 = {};
+          bkReadMarks(ms.rows, ms.hdr, ms.idx, ms.gname, ms.sheet, p2);
+          if (p2.marks && p2.marks.rows.length) plan.marks = p2.marks;
+        }
+      } catch (e) { }
+    }
+    // الدرجات: بتتطابق بالجلوس أو الاسم جوه نفس الصف
+    if (plan.marks && plan.marks.rows.length) {
+      var term = plan.marks.term || db.ui.term;
+      var bySeat = {}, byName = {};
+      A.db.students.forEach(function (st) { if (st.seat) bySeat[st.gradeId + "|" + st.seat] = st; (byName[st.gradeId + "|" + A.normHdr(st.name || "")] = byName[st.gradeId + "|" + A.normHdr(st.name || "")] || []).push(st); });
+      var gids = {};
+      plan.sheets.forEach(function (sh) { var g = A.db.grades.filter(function (x) { return x.name === sh.grade; })[0]; if (g) gids[g.id] = 1; });
+      plan.marks.rows.forEach(function (m) {
+        var st = null;
+        Object.keys(gids).forEach(function (gid) {
+          if (st) return;
+          if (m.seat && bySeat[gid + "|" + m.seat]) st = bySeat[gid + "|" + m.seat];
+          else { var c = byName[gid + "|" + m.name] || []; if (c.length === 1) st = c[0]; }
+        });
+        if (!st) return;
+        A.setMark(term, st.id, m.subId, m.kind, m.val);
+        marks++;
+      });
+    }
     A.save();
-    return { added: added, per: per, fields: fields };
+    return { added: added, updated: upd, marks: marks, per: per, fields: fields };
   }
   H.bulkUndo = function () {
     if (!bulkSnap) { A.toast("مفيش استيراد نرجع عنه"); return; }
@@ -976,7 +1138,7 @@
           h += '<div class="card"><h3>الصف</h3>' + (plan.sheets.length === 1 ? '<p class="muted">' + (plan.sheets[0].grade ? "الصف اللي اتقرأ من الملف: " + esc(plan.sheets[0].grade) + ". راجعه وعدّله لو مش صح." : "الملف مش مكتوب فيه اسم الصف — اختر الصف اللي الطلاب يتسجلوا فيه.") + "</p>" : "") + stageSel + gradeSel + "</div>";
         }
         if (noGrade.length && plan.sheets.length > 1) h += '<div class="warnbox">أوراق من غير صف واضح: ' + noGrade.map(function (x) { return esc(x.sheet); }).join(" - ") + " — استوردها لوحدها واختار صفها.</div>";
-        out.innerHTML = h + '<div class="actions"><button type="button" class="primary" id="bkDo">تنفيذ الاستيراد (' + A.d(tot) + ' طالب)</button></div>';
+        out.innerHTML = h + '<div class="actions"><button type="button" class="primary" id="bkDo">تنفيذ الاستيراد (' + A.d(tot) + ' سطر)</button></div>';
         var stSel = $("#bkStageSel", dlg);
         if (stSel) stSel.onchange = function () {
           var gs = $("#bkGradeSel", dlg); if (!gs) return;
@@ -992,9 +1154,9 @@
           plan.sheets = plan.sheets.filter(function (x) { return !!x.grade; });
           if (!plan.sheets.length) { A.toast("اختار الصف الأول"); return; }
           var res = bkApply(plan);
-          out.innerHTML = '<p><b>تم الاستيراد: ' + A.d(res.added) + " طالب في " + A.d(res.per.length) + " صف" + (res.fields ? "، وتحديث " + A.d(res.fields) + " حقل من بيانات المدرسة" : "") + ".</b></p>" +
-            '<div class="wrap"><table><thead><tr><th>الصف</th><th>طلاب اتضافوا</th></tr></thead><tbody>' +
-            res.per.map(function (x) { return "<tr><td>" + esc(x.grade) + "</td><td>" + A.d(x.n) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
+          out.innerHTML = '<p><b>تم: ' + A.d(res.added) + " طالب جديد، و" + A.d(res.updated || 0) + " طالب اتحدّث" + (res.marks ? "، و" + A.d(res.marks) + " درجة اتستوردت" : "") + (res.fields ? "، وتحديث " + A.d(res.fields) + " حقل من بيانات المدرسة" : "") + ".</b></p>" +
+            '<div class="wrap"><table><thead><tr><th>الصف</th><th>اتضافوا</th><th>اتحدّثوا</th></tr></thead><tbody>' +
+            res.per.map(function (x) { return "<tr><td>" + esc(x.grade) + "</td><td>" + A.d(x.n) + "</td><td>" + A.d(x.u || 0) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
             (plan.errs.length ? '<p class="muted">' + A.d(plan.errs.length) + " سطر مرفوض زي ما ظهر في المراجعة.</p>" : "") +
             '<div class="actions"><button type="button" id="bkUndo">تراجع عن الاستيراد</button><button type="button" class="primary" id="bkClose2">تمام</button></div>' +
             '<p class="muted">التراجع متاح طول ما الشاشة مفتوحة. بعد كده تقدر ترجع من النسخة الاحتياطية.</p>';
