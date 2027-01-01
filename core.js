@@ -486,10 +486,14 @@ var App = window.App = {};
     var per = {}, miss = 0, abs = false;
     terms.forEach(function (tm) {
       var m = mk(tm, st.id, s.id), ta = null, tw = null, mm = 0;
-      if (s.a > 0) { if (m.a == null) mm++; else { ta = sv(m.a); if (m.a === "غ") abs = true; } }
-      if (s.w > 0) { if (m.w == null) mm++; else { tw = sv(m.w); if (m.w === "غ") abs = true; } }
+      // درجة كلية مسجلة على المادة (زي كشوف ملف التقييم اللي فيها رقم واحد لكل مادة)
+      var hasT = m.t != null && m.t !== "";
+      if (hasT && m.t === "غ") abs = true;
+      if (s.a > 0) { if (m.a == null) { if (!hasT) mm++; } else { ta = sv(m.a); if (m.a === "غ") abs = true; } }
+      if (s.w > 0) { if (m.w == null) { if (!hasT) mm++; } else { tw = sv(m.w); if (m.w === "غ") abs = true; } }
       miss += mm;
-      per[tm] = { a: ta, w: tw, t: (ta == null && tw == null) ? null : (ta || 0) + (tw || 0) };
+      var tt = (ta == null && tw == null) ? ((hasT && m.t !== "غ") ? sv(m.t) : null) : (ta || 0) + (tw || 0);
+      per[tm] = { a: ta, w: tw, t: tt };
     });
     return { per: per, miss: miss, abs: abs };
   }

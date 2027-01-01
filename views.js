@@ -730,17 +730,29 @@
   // الأوراق اللي تستاهل القراءة: بيانات المدرسة، أوراق الصفوف، وورقة البيانات الأساسية في ملف الكنترول
   function bkPickSheets(names) {
     var gnames = db.grades.map(function (g) { return g.name; });
-    var out = [];
+    var out = [], marks = [];
     names.forEach(function (nm) {
       var b = bkNorm(nm);
       if (/تعليمات|شرحالنسخ/.test(b)) return;
       if (/بياناتالمدرسه|^المدرسه$|^الاداره$|^بياناتالاداره$/.test(b)) { out.push(nm); return; }
       if (bkGradeName(nm, gnames)) { out.push(nm); return; }
       if (/^البياناتالاساسيه$|بياناتالطلاب|بياناتالتلاميذ|^الطلاب$|^التلاميذ$|^كشوفالندا$|^ارقامالجلوس$/.test(b)) { out.push(nm); return; }
-      if (!gnames.length && /^الصف|^المستوي/.test(b)) out.push(nm);
+      if (!gnames.length && /^الصف|^المستوي/.test(b)) { out.push(nm); return; }
+      // أوراق الدرجات (تجميع / امتحان / نتيجة درجات / شيت) بتتقرا عشان الدرجات
+      if (/تجميع|نتيجه|درجات|كشفدرجات|رصد|امتحان|^شيت|^ملفنصف|^ملفاخر|غياب/.test(b)) marks.push(nm);
     });
     if (!out.length) out = names.slice(0, 3);
-    return out.slice(0, 14);
+    // أوراق الدرجات: الأهم الأول (تجميع، بعدها النتيجة، بعدها الامتحان) وبحد أقصى 8 أوراق
+    marks.sort(function (x, y) { return mrank(x) - mrank(y); });
+    function mrank(n) {
+      var b = bkNorm(n);
+      if (/^تجميع/.test(b)) return 1;
+      if (/نتيجه|كشفدرجات|رصد/.test(b)) return 2;
+      if (/امتحان/.test(b)) return 3;
+      return 4;
+    }
+    marks.slice(0, 8).forEach(function (nm) { if (out.indexOf(nm) < 0) out.push(nm); });
+    return out.slice(0, 22);
   }
   // خطة الاستيراد: بيانات المدرسة + طلاب كل صف، من غير أي كتابة
   function bkPlan(wb) {
@@ -841,45 +853,105 @@
         sh.students.push(o);
       });
       plan.sheets.push(sh);
-      // درجات: أي عمود عنوانه «اسم المادة - تقييم / تحريري / درجة» (نفس صيغة تصدير الدرجات من التطبيق)
-      try { bkReadMarks(rows, hdr, idx, gname, nm, plan); } catch (e) { if (window.__bkDebug) console.debug("bkMarks ERR", String(e)); }
-      // نحتفظ بالورقة عشان نقرا منها الدرجات بعد ما الطلاب والمواد يتسجلوا
-      var hasSubCols = false;
-      (rows[hdr] || []).forEach(function (c) { if (/تقييم|تحريري/.test(String(c))) hasSubCols = true; });
-      if (hasSubCols || !plan.marksSrc) plan.marksSrc = { rows: rows, hdr: hdr, idx: idx, gname: gname, sheet: nm, strong: hasSubCols };
+      // درجات: أي ورقة فيها أعمدة مواد (زي «تجميع1» و«امتحان نصف» و«نتيجة درجات») بنحتفظ بيها
+      var mkres = null;
+      try { mkres = bkReadMarks(rows, hdr, idx, gname, nm, plan, bkPreviewSubs(gname)); } catch (e) { if (window.__bkDebug) console.debug("bkMarks ERR", String(e)); }
+      if (mkres && mkres.cols) {
+        if (!plan.markSrcs) plan.markSrcs = [];
+        plan.markSrcs.push({ rows: rows, hdr: hdr, idx: idx, gname: gname, sheet: nm, term: mkres.term });
+      }
     });
     return plan;
   }
-  // قراءة أعمدة الدرجات لو الورقة فيها أعمدة مواد
-  function bkReadMarks(rows, hdr, idx, gname, nm, plan) {
+  // أسماء المواد زي ما بتتكتب في ملفات الكنترول -> اسم المادة في التطبيق
+  var SUBALIAS = [
+    ["لغهعربيه", ["لغهعربيه", "عربي", "عربيه"]],
+    ["رياضيات", ["رياضيات", "حساب"]],
+    ["لغهانجليزيه", ["لغهانجليزيه", "انجليزي", "انجليزيه", "انجلش", "english", "e"]],
+    ["علوم", ["علوم"]],
+    ["دراساتاجتماعيه", ["دراساتاجتماعيه", "دراسات", "اجتماعيات"]],
+    ["تكنولوجيامعلوماتict", ["تكنولوجيامعلوماتict", "تكنولوجيامعلومات", "ict", "كمبيوتر", "حاسب", "computer"]],
+    ["مجالات", ["مجالات", "توكاتسو", "مهاراتمهنيه", "مهارات", "انشطه"]],
+    ["تربيهفنيه", ["تربيهفنيه", "فنيه", "رسم"]],
+    ["موسيقي", ["موسيقي", "موسيقيه", "تربيهموسيقيه"]],
+    ["تربيهدينيه", ["تربيهدينيه", "دينيه", "دين"]],
+    ["تربيهبدنيه", ["تربيهبدنيه", "بدنيه", "تربيهرياضيه"]]
+  ];
+  // مفتاح مقارنة لأسماء المواد: حروف صغيرة، من غير مسافات ورموز، و«ال» التعريف في أول كل كلمة بس
+  function bkKey(t) {
+    return String(t == null ? "" : t).toLowerCase().split(/\s+/).map(function (w) {
+      return A.normHdr(w).replace(/^ال/, "");
+    }).join("").replace(/[^\u0621-\u064aa-z0-9]/g, "");
+  }
+  // بيرجّع { sub, rank } للمادة اللي العمود بتاعها، أو null. rank أصغر = مطابقة أدق
+  // (0 اسم المادة نفسه، 1 اسم متعارف عليه زي «ICT» أو «توكاتسو»، 2 مطابقة تقريبية)
+  function bkSubHit(subs, h) {
+    var k = bkKey(h);
+    if (!k) return null;
+    var keysOf = function (sub) {
+      var sk = bkKey(sub.name), ks = [sk];
+      SUBALIAS.forEach(function (g) { if (g[0] === sk || g[1].indexOf(sk) >= 0 || sk.indexOf(g[0]) >= 0) ks = ks.concat([g[0]]).concat(g[1]); });
+      return ks;
+    };
+    var i, sub, ks, j;
+    for (i = 0; i < subs.length; i++) if (bkKey(subs[i].name) === k) return { sub: subs[i], rank: 0 };
+    for (i = 0; i < subs.length; i++) {
+      sub = subs[i]; ks = keysOf(sub);
+      for (j = 1; j < ks.length; j++) if (ks[j] === k) return { sub: sub, rank: 1 };
+    }
+    for (i = 0; i < subs.length; i++) {
+      sub = subs[i]; ks = keysOf(sub);
+      for (j = 0; j < ks.length; j++) if (ks[j].length >= 4 && k.indexOf(ks[j]) >= 0) return { sub: sub, rank: 2 };
+    }
+    return null;
+  }
+  function bkSubFor(subs, h) { var r = bkSubHit(subs, h); return r ? r.sub : null; }
+  // قراءة أعمدة الدرجات من أي ورقة فيها أعمدة مواد
+  // مواد الصف وقت المعاينة: لو الصف لسه مش متسجل بناخد مواد خطته من المرحلة
+  function bkPreviewSubs(gname) {
+    if (!gname) return [];
     var g = db.grades.filter(function (x) { return x.name === gname; })[0];
-    if (!g) return;
-    var subs = A.subjectsOf(g.id);
-    if (!subs.length) return;
-    var head = (rows[hdr] || []).map(function (c) { return A.normHdr(c); });
-    var cols = [];
-    var strip = function (t) { return String(t || "").replace(/ال/g, ""); };
-    subs.forEach(function (sub) {
-      var ns = strip(A.normHdr(sub.name));
-      head.forEach(function (h0, ci) {
-        var h = strip(h0);
-        if (!h || h.indexOf(ns) < 0) return;
-        if (/تقييم|تحريري|درجه|درجة/.test(h)) {
-          cols.push({ ci: ci, sub: sub, kind: /تحريري/.test(h) ? "w" : (/درجه|درجة/.test(h) ? "t" : "a") });
-        } else if (h === ns) {
-          // عمود المادة بالاسم لوحده = الدرجة الكلية للمادة
-          cols.push({ ci: ci, sub: sub, kind: "t" });
-        }
-      });
+    if (g) return A.subjectsOf(g.id);
+    var st = "";
+    Object.keys(A.STAGES).forEach(function (k) { if (A.STAGES[k].grades.indexOf(gname) >= 0) st = k; });
+    if (st !== "primary") return [];
+    var i = A.STAGES.primary.grades.indexOf(gname);
+    var names = i < 3 ? A.PRIMARY_PLAN.low : A.PRIMARY_PLAN.high;
+    return names.map(function (n) { return { id: "pv:" + bkKey(n), name: n, a: 40, w: 60 }; });
+  }
+  function bkReadMarks(rows, hdr, idx, gname, nm, plan, subsOverride) {
+    var g = db.grades.filter(function (x) { return x.name === gname; })[0];
+    var subs = (subsOverride && subsOverride.length) ? subsOverride : (g ? A.subjectsOf(g.id) : []);
+    if (!subs.length) return null;
+    var cols = [], best = {};
+    (rows[hdr] || []).forEach(function (c0, ci) {
+      var hit = bkSubHit(subs, c0);
+      if (!hit) return;
+      var h = A.normHdr(c0);
+      var kind = /تحريري/.test(h) ? "w" : (/تقييم/.test(h) ? "a" : "t");
+      var ck = hit.sub.id + "|" + kind;
+      // لو أكتر من عمود بيشاور على نفس المادة، بناخد الأدق (اسم المادة نفسه قبل الأسماء المتعارفة)
+      if (best[ck] != null && best[ck] <= hit.rank) return;
+      best[ck] = hit.rank;
+      cols = cols.filter(function (c) { return !(c.sub.id === hit.sub.id && c.kind === kind); });
+      cols.push({ ci: ci, sub: hit.sub, kind: kind });
     });
     if (window.__bkDebug) console.debug("bkMarks", nm, "cols", cols.length, "hdr", hdr);
-    if (!cols.length) return;
-    // الفصل الدراسي من الورقة أو من الشاشة
-    var term = db.ui.term, all = "";
-    rows.slice(0, hdr + 1).forEach(function (r) { all += " " + r.join(" "); });
-    if (/الفصل الدراسي الثاني|اخر العام|آخر العام/.test(all)) term = "t2";
-    else if (/الفصل الدراسي الاول|الفصل الدراسي الأول|نصف العام/.test(all)) term = "t1";
+    if (!cols.length) return null;
+    // الفصل الدراسي من عنوان الورقة، وبعدها من اسم الورقة، وبعدها من الشاشة
+    var all = A.normHdr(rows.slice(0, hdr + 1).map(function (r) { return (r || []).join(" "); }).join(" "));
+    var term = "";
+    if (/الفصلالدراسيالثاني|اخرالعام|نهايهالعام/.test(all)) term = "t2";
+    else if (/الفصلالدراسيالاول|نصفالعام/.test(all)) term = "t1";
+    if (!term) {
+      var bn = bkNorm(nm);
+      if (/2$|اخر|ثاني/.test(bn)) term = "t2";
+      else if (/1$|نصف/.test(bn)) term = "t1";
+    }
+    if (!term) term = db.ui.term;
     if (!plan.marks) plan.marks = { term: term, rows: [], sheet: nm };
+    if (!plan.marks.seen) plan.marks.seen = {};
+    var seen = plan.marks.seen;
     rows.slice(hdr + 1).forEach(function (c) {
       var seat = idx.seat != null ? A.ar2en(bkClean(c[idx.seat])) : "";
       var name = idx.name != null ? A.normHdr(bkClean(c[idx.name])) : "";
@@ -889,9 +961,13 @@
         if (raw === "") return;
         var val = /^غ/.test(raw) ? "غ" : A.num(A.ar2en(raw));
         if (val !== "غ" && typeof val !== "number") return;
-        plan.marks.rows.push({ seat: seat, name: name, subId: col.sub.id, sub: col.sub.name, kind: col.kind, val: val });
+        var k = term + "|" + seat + "|" + name + "|" + col.sub.id + "|" + col.kind;
+        if (seen[k]) return;
+        seen[k] = 1;
+        plan.marks.rows.push({ seat: seat, name: name, subId: col.sub.id, sub: col.sub.name, kind: col.kind, val: val, term: term, sheet: nm });
       });
     });
+    return { cols: cols.length, term: term };
   }
   // ورقة واحدة لكل صف: ملف الكنترول فيه كشوف طباعة كتير لنفس الطلاب، فبناخد ورقة البيانات الأساسية بس
   function bkConsolidate(plan) {
@@ -955,10 +1031,14 @@
     if (!into.stage && one.stage) into.stage = one.stage;
     one.sheets.forEach(function (sh) { into.sheets.push(sh); });
     // ورقة الدرجات لازم تفضل مع الخطة بعد الدمج
-    if (one.marksSrc && (!into.marksSrc || (!into.marksSrc.strong && one.marksSrc.strong))) into.marksSrc = one.marksSrc;
+    if (one.markSrcs && one.markSrcs.length) {
+      if (!into.markSrcs) into.markSrcs = [];
+      into.markSrcs = into.markSrcs.concat(one.markSrcs);
+    }
     if (one.marks && one.marks.rows && one.marks.rows.length) {
       if (!into.marks) into.marks = { term: one.marks.term, rows: [], sheet: one.marks.sheet };
       into.marks.rows = into.marks.rows.concat(one.marks.rows);
+      if (one.marks.seen) { into.marks.seen = into.marks.seen || {}; Object.keys(one.marks.seen).forEach(function (k) { into.marks.seen[k] = 1; }); }
     }
     into.skipped = into.skipped.concat(one.skipped);
     into.errs = into.errs.concat(one.errs);
@@ -991,7 +1071,7 @@
         }).join("") +
         '</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td>' + A.d(cntNew) + "</td><td>" + A.d(cntUpd) + "</td></tr></tfoot></table></div>" +
         '<p class="muted">الطالب الموجود بيتحدّث بنفس رقمه القومي أو الكود أو اسمه — مش بيتضاف تاني ومش بيترفض.' + (cntUpd ? " هيتغيّر " + A.d(cntChg) + " خانة في الطلاب الموجودين." : "") +
-        (plan.marks && plan.marks.rows.length ? " وهيتستورد " + A.d(plan.marks.rows.length) + " درجة من ورقة «" + esc(plan.marks.sheet) + "»." : "") +
+        (plan.marks && plan.marks.rows.length ? " وهيتستورد " + A.d(plan.marks.rows.length) + " درجة من أوراق الدرجات اللي في الملف (المواد وأسماء الأعمدة زي ما هي في ملفك)." : "") +
         " كل صف بيتسجل لوحده بأرقام جلوسه، ومفيش خلط بين الصفوف.</p></div>";
     }
     if (plan.skipped.length) h += '<div class="warnbox"><b>أوراق اتخطّت:</b><ul>' + plan.skipped.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
@@ -1027,36 +1107,53 @@
       });
       per.push({ grade: sh.grade, n: a, u: u });
     });
-    // قراءة الدرجات بعد ما الطلاب اتسجلوا (الصفوف والمواد بتكون اتجهزت)
-    if (plan.marksSrc) {
-      try {
-        var ms = plan.marksSrc, mg = A.db.grades.filter(function (x) { return x.name === ms.gname; })[0];
-        if (mg && A.subjectsOf(mg.id).length) {
-          var p2 = {};
-          bkReadMarks(ms.rows, ms.hdr, ms.idx, ms.gname, ms.sheet, p2);
-          if (window.__bkDebug) console.debug("bkApply marks rows", p2.marks ? p2.marks.rows.length : -1, "grade", ms.gname, "subs", A.subjectsOf(mg.id).length);
-          if (p2.marks && p2.marks.rows.length) plan.marks = p2.marks;
-        }
-      } catch (e) { }
-    }
-    // الدرجات: بتتطابق بالجلوس أو الاسم جوه نفس الصف
-    if (plan.marks && plan.marks.rows.length) {
-      var term = plan.marks.term || db.ui.term;
+    // الدرجات: بنقرا كل أوراق الدرجات بعد ما الطلاب والمواد اتسجلوا.
+    // لو المادة عندها تقييم وتحريري بناخدهم، ولو الورقة فيها الدرجة الكلية بس بنسجّلها درجة كلية.
+    if (plan.markSrcs && plan.markSrcs.length) {
       var bySeat = {}, byName = {};
-      A.db.students.forEach(function (st) { if (st.seat) bySeat[st.gradeId + "|" + st.seat] = st; (byName[st.gradeId + "|" + A.normHdr(st.name || "")] = byName[st.gradeId + "|" + A.normHdr(st.name || "")] || []).push(st); });
+      A.db.students.forEach(function (st) {
+        if (st.seat) bySeat[st.gradeId + "|" + st.seat] = st;
+        var kk = st.gradeId + "|" + A.normHdr(st.name || "");
+        (byName[kk] = byName[kk] || []).push(st);
+      });
       var gids = {};
       plan.sheets.forEach(function (sh) { var g = A.db.grades.filter(function (x) { return x.name === sh.grade; })[0]; if (g) gids[g.id] = 1; });
-      plan.marks.rows.forEach(function (m) {
+      plan.markSrcs.forEach(function (src) { var g = A.db.grades.filter(function (x) { return x.name === src.gname; })[0]; if (g) gids[g.id] = 1; });
+      var findSt = function (m) {
         var st = null;
         Object.keys(gids).forEach(function (gid) {
           if (st) return;
           if (m.seat && bySeat[gid + "|" + m.seat]) st = bySeat[gid + "|" + m.seat];
           else { var c = byName[gid + "|" + m.name] || []; if (c.length === 1) st = c[0]; }
         });
-        if (!st) return;
-        A.setMark(term, st.id, m.subId, m.kind, m.val);
-        marks++;
-        if (window.__bkDebug && marks < 4) console.debug("bkMark set", st.name, m.sub, m.kind, m.val);
+        return st;
+      };
+      var vals = {}, order = [];
+      plan.markSrcs.forEach(function (src) {
+        var mg = A.db.grades.filter(function (x) { return x.name === src.gname; })[0];
+        if (!mg || !A.subjectsOf(mg.id).length) return;
+        var p2 = {};
+        try { bkReadMarks(src.rows, src.hdr, src.idx, src.gname, src.sheet, p2); } catch (e) { return; }
+        if (!p2.marks || !p2.marks.rows.length) return;
+        if (window.__bkDebug) console.debug("bkApply marks", src.sheet, p2.marks.rows.length);
+        p2.marks.rows.forEach(function (m) {
+          var st = findSt(m);
+          if (!st) return;
+          var tm = m.term || p2.marks.term;
+          var key = st.id + "|" + m.subId + "|" + tm;
+          var r = vals[key];
+          if (!r) { r = vals[key] = { st: st, subId: m.subId, sub: m.sub, term: tm, a: null, w: null, t: null, src: {} }; order.push(key); }
+          if (r[m.kind] == null) { r[m.kind] = m.val; r.src[m.kind] = src.sheet; }
+          else if (String(r[m.kind]) !== String(m.val)) plan.warns.push("درجة «" + m.sub + "» للتلميذ «" + st.name + "» مختلفة بين ورقة «" + r.src[m.kind] + "» وورقة «" + src.sheet + "» — اتاخدت اللي في «" + r.src[m.kind] + "»");
+        });
+      });
+      order.forEach(function (key) {
+        var r = vals[key], list = [];
+        if (r.a != null && r.w != null) list = [["a", r.a], ["w", r.w]];
+        else if (r.t != null) list = [["t", r.t]];
+        else if (r.a != null) list = [["a", r.a]];
+        else if (r.w != null) list = [["w", r.w]];
+        list.forEach(function (p) { A.setMark(r.term, r.st.id, r.subId, p[0], p[1]); marks++; });
       });
     }
     A.save();
@@ -1299,6 +1396,7 @@
     h += '<div class="toolbar"><div class="seg"><button data-act="mode" data-m="a" class="' + (mode === "a" ? "on" : "") + '">التقييمات</button><button data-act="mode" data-m="w" class="' + (mode === "w" ? "on" : "") + '">الامتحانات التحريرية</button></div><button data-act="mundo"' + (A.canUndo() ? "" : " disabled") + '>↶ تراجع</button><button data-act="mredo"' + (A.canRedo() ? "" : " disabled") + '>↷ إعادة</button><button data-act="clrMarks">مسح درجات هذا الوضع</button><button data-act="expMarksX">تصدير الدرجات Excel</button><button data-act="impMarksX">استيراد الدرجات Excel</button><button data-act="tplMarksX">نموذج فارغ للدرجات (xlsx)</button><button data-act="pdfMarks">تصدير PDF</button><button data-act="printMarks">طباعة كشف الرصد</button></div>';
     h += A.lstBar("marks", { filters: stuFilters(g, mbase) });
     h += '<div class="lcount">' + A.d(list.length) + ' طالب. اكتب "غ" للغائب في المادة. الفاصلة العشرية مقبولة.</div>';
+    h += '<p class="note">الدرجات المستوردة من ملف الكنترول بتتسجل درجة كلية للمادة (خانة مظللة). لو كتبت تقييم أو تحريري بنفسك، الحساب يمشي بالتفصيل.</p>';
     if (isR2) h += '<p class="note">الدور الثاني: يظهر فقط طلاب الدور الثاني، وتُرصد درجتهم في المواد التي رسبوا فيها فقط (الدرجة الكلية للمادة).</p>';
     h += '<div class="wrap tall"><table class="marks" id="mtbl" data-term="' + term + '" data-mode="' + mode + '"><thead><tr><th rowspan="2">م</th><th rowspan="2">الاسم</th><th rowspan="2">الجلوس</th><th rowspan="2">الفصل</th><th rowspan="2">غياب ف1</th><th rowspan="2">غياب ف2</th><th rowspan="2">الحضور</th>';
     if (!isR2) h += '<th rowspan="2">المجموع</th><th rowspan="2">%</th><th rowspan="2">التقدير</th>';
@@ -1326,8 +1424,11 @@
     subs.forEach(function (s) {
       var field = isR2 ? "w" : mode, max = isR2 ? s.a + s.w : (mode === "a" ? s.a : s.w);
       var m = A.getMark(term, st.id, s.id), v = m[field];
+      // درجة كلية مستوردة من ملف الكنترول (من غير تفصيل تقييم/تحريري) بتظهر في الخانة
+      var totv = ((v == null || v === "") && m.t != null) ? m.t : null;
+      var shown = totv != null ? totv : v;
       var dis = max <= 0 || (isR2 && !yrFail[s.id]);
-      h += '<td class="' + (dis ? "dis" : "") + '"><input class="mi" data-sub="' + s.id + '" data-max="' + max + '" value="' + (v == null ? "" : esc(v)) + '"' + (dis ? " disabled" : "") + ' inputmode="decimal"></td>';
+      h += '<td class="' + (dis ? "dis" : "") + '"><input class="mi' + (totv != null ? " totm" : "") + '" data-sub="' + s.id + '" data-max="' + max + '" value="' + (shown == null ? "" : esc(shown)) + '"' + (totv != null ? ' title="درجة كلية مستوردة من ملف الكنترول"' : "") + (dis ? " disabled" : "") + ' inputmode="decimal"></td>';
     });
     h += "</tr>";
     return h;
@@ -1358,7 +1459,11 @@
         inp.classList.add("badv"); A.toast(v === undefined ? "قيمة غير صحيحة" : "الدرجة أكبر من النهاية العظمى (" + max + ")");
         var cur = A.getMark(term, st.id, inp.dataset.sub)[field]; inp.value = cur == null ? "" : cur; setTimeout(function () { inp.classList.remove("badv"); }, 1200); return;
       }
-      A.snap(); A.setMark(term, st.id, inp.dataset.sub, field, v); A.save(true); db.ui.dirty++;
+      A.snap(); A.setMark(term, st.id, inp.dataset.sub, field, v);
+      // لو كانت الدرجة الكلية مستوردة، أول ما تكتب تقييم أو تحريري بنفسك بنمشي بالتفصيل
+      A.setMark(term, st.id, inp.dataset.sub, "t", null);
+      inp.classList.remove("totm"); inp.removeAttribute("title");
+      A.save(true); db.ui.dirty++;
       inp.value = v == null ? "" : v;
       var c = A.calc(st, term);
       if (term !== "r2") { tr.querySelector(".tot").textContent = c.total; tr.querySelector(".pct").textContent = c.pct; tr.querySelector(".gr").textContent = c.grade; }

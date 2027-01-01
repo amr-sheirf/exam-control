@@ -87,6 +87,7 @@ td.bad,td.ok,td.mid{font-weight:700}
 .marks td.dis{background:var(--th)}
 .marks td.tot,.marks td.pct{font-weight:700}
 .marks input.badv{border-color:var(--bad);background:var(--card)0ef}
+.marks input.totm{background:#eef6ff;border-style:dashed;border-color:#8fb6d9;color:#0b4f8a;font-weight:600}
 .marks td{padding:4px 6px}
 dialog{border:none;border-radius:14px;padding:0;width:min(660px,94vw);box-shadow:0 10px 40px #0004}
 dialog::backdrop{background:#0006}
