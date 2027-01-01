@@ -858,7 +858,7 @@
     if (!subs.length) return;
     var head = (rows[hdr] || []).map(function (c) { return A.normHdr(c); });
     var cols = [];
-    var strip = function (t) { return String(t || "").replace(/^ال/, ""); };
+    var strip = function (t) { return String(t || "").replace(/ال/g, ""); };
     subs.forEach(function (sub) {
       var ns = strip(A.normHdr(sub.name));
       head.forEach(function (h0, ci) {
@@ -954,6 +954,12 @@
     Object.keys(one.school).forEach(function (k) { if (into.school[k] == null || into.school[k] === "") into.school[k] = one.school[k]; });
     if (!into.stage && one.stage) into.stage = one.stage;
     one.sheets.forEach(function (sh) { into.sheets.push(sh); });
+    // ورقة الدرجات لازم تفضل مع الخطة بعد الدمج
+    if (one.marksSrc && (!into.marksSrc || (!into.marksSrc.strong && one.marksSrc.strong))) into.marksSrc = one.marksSrc;
+    if (one.marks && one.marks.rows && one.marks.rows.length) {
+      if (!into.marks) into.marks = { term: one.marks.term, rows: [], sheet: one.marks.sheet };
+      into.marks.rows = into.marks.rows.concat(one.marks.rows);
+    }
     into.skipped = into.skipped.concat(one.skipped);
     into.errs = into.errs.concat(one.errs);
     into.warns = into.warns.concat(one.warns);
@@ -1028,6 +1034,7 @@
         if (mg && A.subjectsOf(mg.id).length) {
           var p2 = {};
           bkReadMarks(ms.rows, ms.hdr, ms.idx, ms.gname, ms.sheet, p2);
+          if (window.__bkDebug) console.debug("bkApply marks rows", p2.marks ? p2.marks.rows.length : -1, "grade", ms.gname, "subs", A.subjectsOf(mg.id).length);
           if (p2.marks && p2.marks.rows.length) plan.marks = p2.marks;
         }
       } catch (e) { }
@@ -1049,6 +1056,7 @@
         if (!st) return;
         A.setMark(term, st.id, m.subId, m.kind, m.val);
         marks++;
+        if (window.__bkDebug && marks < 4) console.debug("bkMark set", st.name, m.sub, m.kind, m.val);
       });
     }
     A.save();
