@@ -738,7 +738,9 @@
       if (bkGradeName(nm, gnames)) { out.push(nm); return; }
       if (/^البياناتالاساسيه$|بياناتالطلاب|بياناتالتلاميذ|^الطلاب$|^التلاميذ$|^كشوفالندا$|^ارقامالجلوس$/.test(b)) { out.push(nm); return; }
       if (!gnames.length && /^الصف|^المستوي/.test(b)) { out.push(nm); return; }
-      // أوراق الدرجات (تجميع / امتحان / نتيجة درجات / شيت) بتتقرا عشان الدرجات
+      // النسخ الإدارية «نتيجة ادارة ...» فيها نفس الدرجات بنص القيمة — مش بنقرا منها
+      if (/اداره/.test(b)) return;
+      // أوراق الدرجات والغياب والأنشطة (بأسماء ملفاته: تجميع 1/2، امتحان نصف/اخر، غياب 1/2، رصد انشطة)
       if (/تجميع|نتيجه|درجات|كشفدرجات|رصد|امتحان|^شيت|^ملفنصف|^ملفاخر|غياب/.test(b)) marks.push(nm);
     });
     if (!out.length) out = names.slice(0, 3);
@@ -747,12 +749,14 @@
     function mrank(n) {
       var b = bkNorm(n);
       if (/^تجميع/.test(b)) return 1;
-      if (/نتيجه|كشفدرجات|رصد/.test(b)) return 2;
-      if (/امتحان/.test(b)) return 3;
-      return 4;
+      if (/^امتحان/.test(b)) return 2;
+      if (/^رصدانشط/.test(b)) return 3;
+      if (/^غياب/.test(b)) return 4;
+      if (/نتيجه|كشفدرجات|رصد/.test(b)) return 5;
+      return 6;
     }
-    marks.slice(0, 8).forEach(function (nm) { if (out.indexOf(nm) < 0) out.push(nm); });
-    return out.slice(0, 22);
+    marks.slice(0, 12).forEach(function (nm) { if (out.indexOf(nm) < 0) out.push(nm); });
+    return out.slice(0, 26);
   }
   // خطة الاستيراد: بيانات المدرسة + طلاب كل صف، من غير أي كتابة
   function bkPlan(wb) {
@@ -860,6 +864,23 @@
         if (!plan.markSrcs) plan.markSrcs = [];
         plan.markSrcs.push({ rows: rows, hdr: hdr, idx: idx, gname: gname, sheet: nm, term: mkres.term });
       }
+      // الغياب: أوراق «غياب 1» و«غياب 2»
+      if (/^غياب/.test(b)) {
+        try {
+          var ab = bkReadAbs(rows, hdr, idx, nm);
+          if (ab) {
+            if (ab.days) {
+              var dk = ab.term === 2 ? "days2" : "days1";
+              if (!plan.school[dk]) plan.school[dk] = ab.days;
+            }
+            if (ab.rows.length) {
+              if (!plan.absSrcs) plan.absSrcs = [];
+              plan.absSrcs.push({ rows: rows, hdr: hdr, idx: idx, gname: gname, sheet: nm });
+              plan.absN = (plan.absN || 0) + ab.rows.length;
+            }
+          }
+        } catch (e) { if (window.__bkDebug) console.debug("bkAbs ERR", String(e)); }
+      }
     });
     return plan;
   }
@@ -906,6 +927,35 @@
     return null;
   }
   function bkSubFor(subs, h) { var r = bkSubHit(subs, h); return r ? r.sub : null; }
+  // قراءة أيام الغياب من أوراق «غياب 1» و«غياب 2»
+  function bkReadAbs(rows, hdr, idx, nm) {
+    var bn = bkNorm(nm), mm = bn.match(/^غياب\s*([12])/);
+    var term = mm && mm[1] === "2" ? 2 : 1;
+    var ci = -1;
+    (rows[hdr] || []).forEach(function (c0, i) {
+      if (ci >= 0) return;
+      var h = A.normHdr(c0);
+      if (!h) return;
+      if (h === A.normHdr("عدد أيام الغياب")) { ci = i; return; }
+      if (/غياب/.test(h) && !/اول|نسبه|حضور|متوسط/.test(h)) ci = i;
+    });
+    if (ci < 0) return null;
+    var days = null, mx = A.num(A.ar2en(bkClean((rows[hdr + 1] || [])[ci])));
+    if (typeof mx === "number" && mx > 0) days = mx;
+    var out = [];
+    rows.slice(hdr + 1).forEach(function (c) {
+      var seat = idx.seat != null ? A.ar2en(bkClean(c[idx.seat])) : "";
+      var name = idx.name != null ? A.normHdr(bkClean(c[idx.name])) : "";
+      if (!seat && !name) return;
+      var raw = bkClean(c[ci]);
+      if (raw === "") return;
+      var v = A.num(A.ar2en(raw));
+      if (typeof v !== "number") return;
+      out.push({ seat: seat, name: name, days: v, term: term });
+    });
+    if (window.__bkDebug) console.debug("bkAbs", nm, "col", ci, "rows", out.length, "days", days, "term", term);
+    return { rows: out, days: days, term: term };
+  }
   // قراءة أعمدة الدرجات من أي ورقة فيها أعمدة مواد
   // مواد الصف وقت المعاينة: لو الصف لسه مش متسجل بناخد مواد خطته من المرحلة
   function bkPreviewSubs(gname) {
@@ -945,8 +995,10 @@
     else if (/الفصلالدراسيالاول|نصفالعام/.test(all)) term = "t1";
     if (!term) {
       var bn = bkNorm(nm);
-      if (/2$|اخر|ثاني/.test(bn)) term = "t2";
-      else if (/1$|نصف/.test(bn)) term = "t1";
+      if (/^تجميع|^امتحان|^رصدانشط|^غياب|^ملف/.test(bn)) {
+        if (/2$|اخر|ثاني/.test(bn)) term = "t2";
+        else if (/1$|نصف/.test(bn)) term = "t1";
+      }
     }
     if (!term) term = db.ui.term;
     if (!plan.marks) plan.marks = { term: term, rows: [], sheet: nm };
@@ -1031,6 +1083,11 @@
     if (!into.stage && one.stage) into.stage = one.stage;
     one.sheets.forEach(function (sh) { into.sheets.push(sh); });
     // ورقة الدرجات لازم تفضل مع الخطة بعد الدمج
+    if (one.absSrcs && one.absSrcs.length) {
+      if (!into.absSrcs) into.absSrcs = [];
+      into.absSrcs = into.absSrcs.concat(one.absSrcs);
+      into.absN = (into.absN || 0) + (one.absN || 0);
+    }
     if (one.markSrcs && one.markSrcs.length) {
       if (!into.markSrcs) into.markSrcs = [];
       into.markSrcs = into.markSrcs.concat(one.markSrcs);
@@ -1072,6 +1129,7 @@
         '</tbody><tfoot><tr><td colspan="2">الإجمالي</td><td>' + A.d(cntNew) + "</td><td>" + A.d(cntUpd) + "</td></tr></tfoot></table></div>" +
         '<p class="muted">الطالب الموجود بيتحدّث بنفس رقمه القومي أو الكود أو اسمه — مش بيتضاف تاني ومش بيترفض.' + (cntUpd ? " هيتغيّر " + A.d(cntChg) + " خانة في الطلاب الموجودين." : "") +
         (plan.marks && plan.marks.rows.length ? " وهيتستورد " + A.d(plan.marks.rows.length) + " درجة من أوراق الدرجات اللي في الملف (المواد وأسماء الأعمدة زي ما هي في ملفك)." : "") +
+        (plan.absN ? " وهيتستورد " + A.d(plan.absN) + " يوم غياب من أوراق «غياب 1» و«غياب 2»." : "") +
         " كل صف بيتسجل لوحده بأرقام جلوسه، ومفيش خلط بين الصفوف.</p></div>";
     }
     if (plan.skipped.length) h += '<div class="warnbox"><b>أوراق اتخطّت:</b><ul>' + plan.skipped.map(function (t) { return "<li>" + esc(t) + "</li>"; }).join("") + "</ul></div>";
@@ -1087,7 +1145,7 @@
       if (plan.school[k] == null || plan.school[k] === "" || k === "stage") return;
       s[k] = plan.school[k]; fields++;
     });
-    var upd = 0, marks = 0, per = [];
+    var upd = 0, marks = 0, absN = 0, per = [];
     plan.sheets.forEach(function (sh) {
       var g = A.db.grades.filter(function (x) { return x.name === sh.grade; })[0];
       if (!g) return;
@@ -1135,7 +1193,7 @@
         var p2 = {};
         try { bkReadMarks(src.rows, src.hdr, src.idx, src.gname, src.sheet, p2); } catch (e) { return; }
         if (!p2.marks || !p2.marks.rows.length) return;
-        if (window.__bkDebug) console.debug("bkApply marks", src.sheet, p2.marks.rows.length);
+        if (window.__bkDebug) console.debug("bkApply marks", src.sheet, "term", p2.marks.term, "rows", p2.marks.rows.length);
         p2.marks.rows.forEach(function (m) {
           var st = findSt(m);
           if (!st) return;
@@ -1156,8 +1214,36 @@
         list.forEach(function (p) { A.setMark(r.term, r.st.id, r.subId, p[0], p[1]); marks++; });
       });
     }
+    // الغياب: أوراق «غياب 1» و«غياب 2» -> أيام غياب الفصل الأول والتاني لكل طالب
+    if (plan.absSrcs && plan.absSrcs.length) {
+      var aSeat = {}, aName = {}, agids = {};
+      A.db.students.forEach(function (st) {
+        if (st.seat) aSeat[st.gradeId + "|" + st.seat] = st;
+        var kk = st.gradeId + "|" + A.normHdr(st.name || "");
+        (aName[kk] = aName[kk] || []).push(st);
+      });
+      plan.sheets.forEach(function (sh) { var g = A.db.grades.filter(function (x) { return x.name === sh.grade; })[0]; if (g) agids[g.id] = 1; });
+      plan.absSrcs.forEach(function (src) { var g = A.db.grades.filter(function (x) { return x.name === src.gname; })[0]; if (g) agids[g.id] = 1; });
+      plan.absSrcs.forEach(function (src) {
+        var ab = null;
+        try { ab = bkReadAbs(src.rows, src.hdr, src.idx, src.sheet); } catch (e) { return; }
+        if (!ab || !ab.rows.length) return;
+        if (window.__bkDebug) console.debug("bkApply abs", src.sheet, ab.rows.length);
+        ab.rows.forEach(function (a) {
+          var st = null;
+          Object.keys(agids).forEach(function (gid) {
+            if (st) return;
+            if (a.seat && aSeat[gid + "|" + a.seat]) st = aSeat[gid + "|" + a.seat];
+            else { var c = aName[gid + "|" + a.name] || []; if (c.length === 1) st = c[0]; }
+          });
+          if (!st) return;
+          if (ab.term === 2) st.abs2 = a.days; else st.abs1 = a.days;
+          absN++;
+        });
+      });
+    }
     A.save();
-    return { added: added, updated: upd, marks: marks, per: per, fields: fields };
+    return { added: added, updated: upd, marks: marks, abs: absN, per: per, fields: fields };
   }
   H.bulkUndo = function () {
     if (!bulkSnap) { A.toast("مفيش استيراد نرجع عنه"); return; }
@@ -1261,7 +1347,7 @@
           plan.sheets = plan.sheets.filter(function (x) { return !!x.grade; });
           if (!plan.sheets.length) { A.toast("اختار الصف الأول"); return; }
           var res = bkApply(plan);
-          out.innerHTML = '<p><b>تم: ' + A.d(res.added) + " طالب جديد، و" + A.d(res.updated || 0) + " طالب اتحدّث" + (res.marks ? "، و" + A.d(res.marks) + " درجة اتستوردت" : "") + (res.fields ? "، وتحديث " + A.d(res.fields) + " حقل من بيانات المدرسة" : "") + ".</b></p>" +
+          out.innerHTML = '<p><b>تم: ' + A.d(res.added) + " طالب جديد، و" + A.d(res.updated || 0) + " طالب اتحدّث" + (res.marks ? "، و" + A.d(res.marks) + " درجة اتستوردت" : "") + (res.abs ? "، و" + A.d(res.abs) + " يوم غياب اتسجل" : "") + (res.fields ? "، وتحديث " + A.d(res.fields) + " حقل من بيانات المدرسة" : "") + ".</b></p>" +
             '<div class="wrap"><table><thead><tr><th>الصف</th><th>اتضافوا</th><th>اتحدّثوا</th></tr></thead><tbody>' +
             res.per.map(function (x) { return "<tr><td>" + esc(x.grade) + "</td><td>" + A.d(x.n) + "</td><td>" + A.d(x.u || 0) + "</td></tr>"; }).join("") + "</tbody></table></div>" +
             (plan.errs.length ? '<p class="muted">' + A.d(plan.errs.length) + " سطر مرفوض زي ما ظهر في المراجعة.</p>" : "") +
