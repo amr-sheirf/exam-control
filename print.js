@@ -65,6 +65,13 @@
   }
   function pageStyle(o) { $("#pageStyle").textContent = "@page{size:A4 " + (o === "L" ? "landscape" : "portrait") + ";margin:0mm}"; }
   function chunk(arr, n) { var o = []; for (var i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; }
+  // الاسم على سطر واحد دايمًا: عمود واسع، ولو الاسم أطول من سعة العمود (cap حرف)
+  // بنصغّر خط الاسم نفسه بالقدر اللي يدخّله كاملًا — من غير التفاف لسطرين ولا قص
+  function nameHtml(name, cap) {
+    var n = String(name == null ? "" : name), len = n.replace(/\s+/g, " ").trim().length;
+    var scale = len > cap ? Math.max(0.55, cap / len) : 1;
+    return '<span class="nmfit"' + (scale < 1 ? ' style="font-size:' + scale.toFixed(2) + 'em"' : "") + ">" + esc(n) + "</span>";
+  }
   function termName() { return A.TERMS[db.ui.term]; }
   function termTitle(g) { return g.name + " - " + termName(); }
 
@@ -285,7 +292,7 @@
     var rh = list.map(function (st, i) {
       var c = A.calc(st, term), byId = {};
       c.rows.forEach(function (r) { byId[r.sub.id] = r; });
-      var row = "<tr><td>" + A.d(i + 1) + "</td><td class='nm'>" + esc(st.name) + "</td><td>" + A.d(esc(st.seat)) + "</td>";
+      var row = "<tr><td>" + A.d(i + 1) + "</td><td class='nm nm1'>" + nameHtml(st.name, 32) + "</td><td>" + A.d(esc(st.seat)) + "</td>";
       subs.forEach(function (s) {
         var r = byId[s.id], cl = r && r.pass === false ? " fail" : "";
         if (r2) row += "<td" + cl + ">" + (r && r.t != null ? A.d(r.t) : "") + "</td>";
@@ -436,7 +443,7 @@
     var duo = state.pduo !== "0";
     var bodies = [];
     keys.sort(function (a, b) { return a - b; }).forEach(function (no) {
-      // كشف الصف الحالي في اللجنة: الأعمدة مسلسل، الاسم، رقم الجلوس — والصف مكتوب في رأس الكشف
+      // كشف الصف الحالي في اللجنة: الأعمدة م، الاسم، رقم الجلوس — والصف مكتوب في رأس الكشف
       var list = A.studentsOf(g.id).filter(function (s) { return String(s.committee) === no; });
       if (!list.length) return;
       // ترتيب الكشف حسب رقم الجلوس (مش بالاسم ولا بالنوع)
@@ -447,9 +454,9 @@
         return x - y;
       });
       var boys = list.filter(function (s) { return A.genderOf(s) === "ذكر"; }).length;
-      var thead = '<tr><th class="c-sr">مسلسل</th><th class="nm">الاسم</th><th class="c-st">رقم الجلوس</th><th class="c-en">حالة القيد</th></tr>';
+      var thead = '<tr><th class="c-m">م</th><th class="nm">الاسم</th><th class="c-st">رقم الجلوس</th><th class="c-en">حالة القيد</th></tr>';
       var rh = list.map(function (s, i) {
-        return "<tr><td class='c-sr'>" + A.d(i + 1) + "</td><td class='nm'>" + esc(s.name) + "</td><td>" + A.d(esc(s.seat)) + "</td><td class='c-en'>" + esc(s.status || "") + "</td></tr>";
+        return "<tr><td class='c-m'>" + A.d(i + 1) + "</td><td class='nm nm1'>" + nameHtml(s.name, 35) + "</td><td>" + A.d(esc(s.seat)) + "</td><td class='c-en'>" + esc(s.status || "") + "</td></tr>";
       });
       // فوق الجدول: الصف الدراسي + أعداد المقيدين والبنين والبنات
       var above = '<div class="pf-gline">الصف الدراسي: ' + esc(g.name) + "</div>" +
@@ -550,7 +557,7 @@
     var wst = function (c) { return c[3] ? ' style="width:' + c[3] + '%"' : ""; };
     var thead = '<tr><th class="c-m">م</th>' + cols.map(function (c) { return "<th" + (c[2] ? ' class="nm"' : "") + wst(c) + ">" + c[0] + "</th>"; }).join("") + "</tr>";
     var rh = rows.map(function (r, i) {
-      return "<tr><td class='c-m'>" + A.d(i + 1) + "</td>" + cols.map(function (c) { return "<td" + (c[2] ? ' class="nm"' : "") + wst(c) + ">" + c[1](r) + "</td>"; }).join("") + "</tr>";
+      return "<tr><td class='c-m'>" + A.d(i + 1) + "</td>" + cols.map(function (c) { return "<td" + (c[2] ? ' class="nm nm1"' : "") + wst(c) + ">" + c[1](r) + "</td>"; }).join("") + "</tr>";
     });
     var chunks = splitByHeight(rh, { head: phead(title, "", termTitle(g)), foot: pfoot(1, 1, ""), thead: thead, tblCls: tblCls });
     var bodies = chunks.map(function (ix) {
@@ -559,21 +566,21 @@
     return doc({ title: title, left: "", right: termTitle(g), pages: bodies });
   }
   B.names = function (g) {
-    return listDoc("كشف أسماء الطلاب", g, A.studentsOf(g.id), [["الاسم", function (s) { return esc(s.name); }, 1, 34], ["الفصل", function (s) { return A.d(esc(s.cls)); }, 0, 18], ["رقم الجلوس", function (s) { return A.d(esc(s.seat)); }, 0, 22], ["اللجنة", function (s) { return A.d(esc(s.committee)); }, 0, 18]]);
+    return listDoc("كشف أسماء الطلاب", g, A.studentsOf(g.id), [["الاسم", function (s) { return nameHtml(s.name, 55); }, 1, 48], ["الفصل", function (s) { return A.d(esc(s.cls)); }, 0, 13], ["رقم الجلوس", function (s) { return A.d(esc(s.seat)); }, 0, 16], ["اللجنة", function (s) { return A.d(esc(s.committee)); }, 0, 13]]);
   };
   B.absence = function (g) {
     var rows = A.studentsOf(g.id).map(function (s) { return { s: s, a: A.att(s) }; }).filter(function (x) { return x.a.abs > 0; });
-    return listDoc("كشف الغياب", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1, 25], ["الفصل", function (x) { return A.d(esc(x.s.cls)); }, 0, 9], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }, 0, 12], ["غياب الفصل الأول", function (x) { return A.d(x.s.abs1 == null ? 0 : x.s.abs1); }, 0, 12], ["غياب الفصل الثاني", function (x) { return A.d(x.s.abs2 == null ? 0 : x.s.abs2); }, 0, 12], ["إجمالي الغياب", function (x) { return A.d(x.a.abs); }, 0, 10], ["نسبة الحضور", function (x) { return x.a.pct == null ? "-" : A.d(x.a.pct) + "%"; }, 0, 11], ["أقل من الحد الأدنى", function (x) { return x.a.fail ? "نعم" : "لا"; }, 0, 11]]);
+    return listDoc("كشف الغياب", g, rows, [["الاسم", function (x) { return nameHtml(x.s.name, 34); }, 1, 34], ["الفصل", function (x) { return A.d(esc(x.s.cls)); }, 0, 8], ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }, 0, 11], ["غياب الفصل الأول", function (x) { return A.d(x.s.abs1 == null ? 0 : x.s.abs1); }, 0, 10], ["غياب الفصل الثاني", function (x) { return A.d(x.s.abs2 == null ? 0 : x.s.abs2); }, 0, 10], ["إجمالي الغياب", function (x) { return A.d(x.a.abs); }, 0, 9], ["نسبة الحضور", function (x) { return x.a.pct == null ? "-" : A.d(x.a.pct) + "%"; }, 0, 10], ["أقل من الحد الأدنى", function (x) { return x.a.fail ? "نعم" : "لا"; }, 0, 10]]);
   };
   B.second = function (g) {
     // الكشف بيضم أصحاب الدور الثاني في المواد + الممنوعين من النقل بسبب نسبة الحضور (بسببهم ظاهر)
     var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, "yr") }; })
       .filter(function (x) { return x.c.result === "دور ثان" || x.c.result === "راسب بسبب نسبة الحضور"; });
     return listDoc("كشف طلاب الدور الثاني", g, rows, [
-      ["الاسم", function (x) { return esc(x.s.name); }, 1, 28],
-      ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }, 0, 14],
-      ["المواد المطلوب امتحانها", function (x) { return x.c.fails.length ? esc(x.c.fails.map(function (f) { return f.name; }).join("، ")) : "—"; }, 0, 29],
-      ["السبب", function (x) { return x.c.attFail ? "نسبة الحضور أقل من " + A.d(x.c.att.min) + "% (" + A.d(x.c.att.pct) + "%)" : "دون المستوى في مادة"; }, 0, 27]
+      ["الاسم", function (x) { return nameHtml(x.s.name, 36); }, 1, 36],
+      ["رقم الجلوس", function (x) { return A.d(esc(x.s.seat)); }, 0, 12],
+      ["المواد المطلوب امتحانها", function (x) { return x.c.fails.length ? esc(x.c.fails.map(function (f) { return f.name; }).join("، ")) : "—"; }, 0, 26],
+      ["السبب", function (x) { return x.c.attFail ? "نسبة الحضور أقل من " + A.d(x.c.att.min) + "% (" + A.d(x.c.att.pct) + "%)" : "دون المستوى في مادة"; }, 0, 24]
     ]);
   };
   B.stat = function (g) {
@@ -585,7 +592,7 @@
   B.general = function (g) {
     var term = db.ui.term, ranks = term === "r2" ? {} : A.ranks(g.id, term);
     var rows = A.studentsOf(g.id).map(function (s) { return { s: s, c: A.calc(s, term) }; }).filter(function (x) { return !x.c.na; });
-    return listDoc("كشف النتيجة العامة", g, rows, [["الاسم", function (x) { return esc(x.s.name); }, 1, 25], ["الجلوس", function (x) { return A.d(esc(x.s.seat)); }, 0, 10], ["المجموع", function (x) { return A.d(x.c.total); }, 0, 10], ["%", function (x) { return A.d(x.c.pct); }, 0, 7], ["التقدير", function (x) { return esc(x.c.grade); }, 0, 11], ["الإجراء المقترح", function (x) { return esc(A.gradeAct(x.c.pct)); }, 0, 14], ["الترتيب", function (x) { return A.d(ranks[x.s.id] || ""); }, 0, 9], ["الحضور", function (x) { var at = x.c.att || A.att(x.s); return at.pct == null ? "-" : A.d(at.pct) + "%"; }, 0, 9], ["النتيجة", function (x) { return esc(x.c.result); }, 0, 12]], 15, "small");
+    return listDoc("كشف النتيجة العامة", g, rows, [["الاسم", function (x) { return nameHtml(x.s.name, 34); }, 1, 32], ["الجلوس", function (x) { return A.d(esc(x.s.seat)); }, 0, 9], ["المجموع", function (x) { return A.d(x.c.total); }, 0, 9], ["%", function (x) { return A.d(x.c.pct); }, 0, 6], ["التقدير", function (x) { return esc(x.c.grade); }, 0, 10], ["الإجراء المقترح", function (x) { return esc(A.gradeAct(x.c.pct)); }, 0, 13], ["الترتيب", function (x) { return A.d(ranks[x.s.id] || ""); }, 0, 8], ["الحضور", function (x) { var at = x.c.att || A.att(x.s); return at.pct == null ? "-" : A.d(at.pct) + "%"; }, 0, 8], ["النتيجة", function (x) { return esc(x.c.result); }, 0, 11]], 15, "small");
   };
 
   // =====================================================================

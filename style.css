@@ -162,9 +162,9 @@ dialog h2,dialog h3{margin-top:0}
 .pg.duo .pf-tbl.big{font-size:9.4pt;margin-top:1.5mm}
 .pg.duo .pf-tbl.big th,.pg.duo .pf-tbl.big td{padding:1.2mm .6mm}
 .pg.duo .pf-tbl.big thead th{font-size:8.4pt}
-.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:8mm}
+.pg.duo .pf-tbl.big th:nth-child(1),.pg.duo .pf-tbl.big td:nth-child(1){width:6.5mm}
 .pg.duo .pf-tbl.big th:nth-child(3),.pg.duo .pf-tbl.big td:nth-child(3){width:10mm}
-.pg.duo .pf-tbl.big th:nth-child(4),.pg.duo .pf-tbl.big td:nth-child(4){width:14mm}
+.pg.duo .pf-tbl.big th:nth-child(4),.pg.duo .pf-tbl.big td:nth-child(4){width:12mm}
 .pg.duo .pf-line{font-size:6.6pt;margin-top:1mm}
 .pg.duo .pf-f{padding-top:1mm}
 .pf-gline{text-align:center;font-weight:800;font-size:9pt;color:#5B2416;margin-top:1.5mm}
@@ -190,15 +190,17 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl th,.pf-tbl td{border:1px solid #6b6b6b;padding:1.6mm 1.4mm;text-align:center;vertical-align:middle;white-space:normal;position:static}
 .pf-tbl thead th{background:#EDE3D8;font-weight:700;font-size:8.5pt}
 .pf-tbl td.nm{text-align:right;font-weight:600;white-space:normal}
+.pf-tbl td.nm1{white-space:nowrap;overflow:hidden}
+.pf-tbl .nmfit{white-space:nowrap}
 .pf-tbl.big{font-size:9.5pt}
 .pf-tbl.big th,.pf-tbl.big td{padding:1.7mm 1.4mm}
 /* عروض أعمدة صريحة: الاسم أوسع من الرقم من غير مبالغة */
-.pf-tbl .c-m{width:9mm}
-.pf-tbl .c-sr{width:13mm}
-.pf-tbl .c-st{width:22mm}
-.pf-tbl .c-en{width:22mm}
-.pf-tbl .c-nm{width:31%}
-.pf-tbl th.nm,.pf-tbl td.nm{width:31%}
+.pf-tbl .c-m{width:7mm}
+.pf-tbl .c-sr{width:10mm}
+.pf-tbl .c-st{width:18mm}
+.pf-tbl .c-en{width:20mm}
+.pf-tbl .c-nm{width:36%}
+.pf-tbl th.nm,.pf-tbl td.nm{width:auto}
 .pf-tbl .c-note{width:24%}
 .pf-tbl.form th{width:32%;text-align:right;background:#EDE3D8}
 .pf-tbl.form td{text-align:right;height:11mm}
@@ -214,10 +216,10 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .regfit .reg-sig{font-size:1em;margin-top:1.1em;gap:1em}
 .regfit .reg-sig .pf-ln{margin-top:1.4em}
 
-.regfit .c-m{width:7%}
-.regfit .c-name{width:30%}
-.regfit .c-job{width:17%}
-.regfit .c-work{width:31%}
+.regfit .c-m{width:4.5%}
+.regfit .c-name{width:38%}
+.regfit .c-job{width:14%}
+.regfit .c-work{width:28%}
 .regfit .c-sig{width:14%}
 
 /* جدول المحضر بيمتد لآخر الصفحة زي شيتاته، وصفوفه متساوية */
@@ -286,7 +288,7 @@ label.chk{display:inline-flex;align-items:center;gap:6px}
 .pf-tbl.ctl th,.pf-tbl.ctl td{padding:.55mm .4mm;line-height:1.08}
 .pf-tbl.ctl thead th{font-size:6pt;padding:.8mm .4mm}
 .pf-tbl.ctl .c-m{width:5mm}
-.pf-tbl.ctl .c-nm{width:34mm;text-align:right;white-space:normal;overflow-wrap:anywhere}
+.pf-tbl.ctl .c-nm{width:40mm;text-align:right;white-space:nowrap}
 .pf-tbl.ctl .c-st{width:9mm}
 .pf-tbl.ctl .c-tot{width:12mm}
 .pf-tbl.ctl .c-pct{width:9mm}
